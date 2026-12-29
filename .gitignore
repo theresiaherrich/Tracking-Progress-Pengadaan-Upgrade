@@ -1,0 +1,4 @@
+.streamlit/secrets.toml
+data_lokal.db
+*.xlsx
+__pycache__/
