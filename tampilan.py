@@ -11,13 +11,13 @@ import konfigurasi as K
 
 # Lambang warna untuk status (dipakai di tabel)
 IKON_STATUS = {
-    "Proses RKS": "🟣",
-    "Proses Pengadaan": "🔵",
-    "Terkontrak": "🟢",
-    "Gagal": "🔴",
-    "Hold": "🟠",
-    "Batal": "⚫",
-    "Perlu Dicek": "❗",
+    "Proses RKS": "",
+    "Proses Pengadaan": "",
+    "Terkontrak": "",
+    "Gagal": "",
+    "Hold": "",
+    "Batal": "",
+    "Perlu Dicek": "",
 }
 
 # Gradasi banner per halaman
@@ -46,29 +46,125 @@ html, body, [class*="css"], .stMarkdown, .stText, button, input, textarea, selec
 [data-testid="stHeader"] { background: transparent; }
 .block-container { padding-top: 2.2rem; }
 
-/* sidebar hijau tua */
-[data-testid="stSidebar"] {
-  background: linear-gradient(185deg, #0A3D30 0%, #0F5C46 60%, #137A5C 100%);
-}
-[data-testid="stSidebar"] * { color: #F1FBF6; }
-[data-testid="stSidebar"] [data-baseweb="select"] *,
-[data-testid="stSidebar"] [data-testid="stTextInput"] input { color: #10261E !important; }
-[data-testid="stSidebar"] [data-baseweb="select"] > div:first-child,
-[data-testid="stSidebar"] [data-testid="stTextInput"] input { background: #FFFFFF !important; border-radius: 10px; }
-[data-testid="stSidebar"] [data-baseweb="select"] input { background: transparent !important; }
-[data-testid="stSidebar"] [data-baseweb="tag"] { background: #F5B83D !important; }
-[data-testid="stSidebar"] [data-baseweb="tag"] span, [data-testid="stSidebar"] [data-baseweb="tag"] svg { color: #3B2600 !important; fill: #3B2600 !important; }
-[data-testid="stSidebar"] [data-testid="stAlert"] *, [data-testid="stSidebar"] [data-testid="stAlertContainer"] *,
-[data-testid="stSidebar"] [role="alert"] * { color: #3B2600 !important; }
-[data-testid="stSidebar"] [data-testid="stRadio"] label {
-  padding: 6px 10px; border-radius: 10px; margin-bottom: 2px; width: 100%;
-}
-[data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) {
-  background: rgba(255,255,255,.18); font-weight: 700;
-}
-[data-testid="stSidebar"] button { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.35); }
-[data-testid="stSidebar"] hr { border-color: rgba(255,255,255,.25); }
-[data-testid="stSidebar"] [data-testid="stAlert"] > div { background: #FFF4D6; }
+/* sidebar: rail ikon (64px). Melebar jadi panel penuh saat kursor di atas sidebar. Tanpa tombol buka/tutup. */
+[data-testid="stSidebar"] { background: #F6F7F9; border-right: 1px solid #E2E6EC !important;
+  width: 64px !important; min-width: 64px !important; max-width: 64px !important; overflow-x: hidden !important;
+  transition: width .2s ease, min-width .2s ease, max-width .2s ease; }
+[data-testid="stSidebar"]:hover { width: 280px !important; min-width: 280px !important; max-width: 280px !important; }
+[data-testid="stSidebar"] > div { overflow: visible !important; }
+[data-testid="stSidebar"] > div:first-child { position: relative; width: 100% !important; padding-top: 1.1rem; }
+[data-testid="stSidebarHeader"], [data-testid="stSidebarCollapseButton"], [data-testid="stSidebarCollapsedControl"],
+[data-testid="stExpandSidebarButton"], [data-testid="stSidebarResizer"],
+[data-testid="stSidebarResizeHandle"] { display: none !important; }
+[data-testid="stSidebarUserContent"] { padding-top: 0 !important; }
+[data-testid="stSidebar"]:not(:hover) [data-testid="stSidebarContent"] { padding-left: 0 !important; padding-right: 0 !important; }
+[data-testid="stSidebar"]:not(:hover) [data-testid="stSidebarUserContent"] { padding: 0 10px !important; margin: 0 !important; width: 64px !important; box-sizing: border-box !important; }
+[data-testid="stSidebar"] p, [data-testid="stSidebar"] span, [data-testid="stSidebar"] label { color: #1F2A37; }
+[data-testid="stSidebar"] hr { border-color: #E2E6EC; }
+
+/* judul sidebar (dasar) */
+.brand { padding: 0 40px 14px 4px; border-bottom: 1px solid #E2E6EC; margin-bottom: 14px; }
+.brand-judul { font-size: 1.05rem; font-weight: 800; color: #0B3553 !important; line-height: 1.3; }
+.brand-sub { font-size: .78rem; color: #6B7786 !important; margin-top: 2px; }
+
+/* rail: sembunyikan teks saat kursor tidak di sidebar */
+[data-testid="stSidebar"]:not(:hover) .brand-judul, [data-testid="stSidebar"]:not(:hover) .brand-sub,
+[data-testid="stSidebar"]:not(:hover) .seksi-side, [data-testid="stSidebar"]:not(:hover) .kartu-akses,
+[data-testid="stSidebar"]:not(:hover) .st-key-cari, [data-testid="stSidebar"]:not(:hover) .st-key-panel_filter_buka,
+[data-testid="stSidebar"]:not(:hover) [data-testid="stPageLink-NavLink"] p,
+[data-testid="stSidebar"]:not(:hover) [data-testid="stPopover"] p,
+[data-testid="stSidebar"]:not(:hover) [data-testid="stAlert"] { display: none !important; }
+[data-testid="stSidebar"]:not(:hover) .brand { border-bottom: none; padding: 0 0 12px; margin-bottom: 8px; text-align: center; }
+[data-testid="stSidebar"]:not(:hover) .brand::before { content: "TP"; display: flex; width: 44px; height: 44px; margin: 0 auto;
+  align-items: center; justify-content: center; background: #0B3553; color: #FFFFFF; border-radius: 8px; font-weight: 800; font-size: .85rem; }
+[data-testid="stSidebar"]:not(:hover) [data-testid="stPageLink-NavLink"] { justify-content: center; padding: 8px 0; }
+[data-testid="stSidebar"]:not(:hover) [data-testid="stPopover"] button { justify-content: center; padding: 8px 0; }
+[data-testid="stSidebar"]:not(:hover) .st-key-btn_filter button { padding: 0; }
+[data-testid="stSidebar"]:not(:hover) [data-testid="stPageLink-NavLink"] { width: 44px !important; min-width: 44px; height: 44px; min-height: 44px;
+  padding: 0 !important; margin: 0 auto 6px; display: flex !important; align-items: center !important; justify-content: center !important; }
+[data-testid="stSidebar"]:not(:hover) [data-testid="stPageLink-NavLink"] * { font-size: 22px !important; line-height: 1 !important; }
+[data-testid="stSidebar"]:not(:hover) [data-testid="stPageLink-NavLink"] > span:last-child { display: none !important; }
+[data-testid="stSidebar"]:not(:hover) [data-testid="stPageLink-NavLink"] > span { margin: 0 !important; padding: 0 !important; }
+[data-testid="stSidebar"]:not(:hover) [data-testid="stPopoverButton"] span[style*="display: contents"] { display: none !important; }
+[data-testid="stSidebar"]:not(:hover) [data-testid="stPageLink-NavLink"] svg { width: 22px !important; height: 22px !important; }
+[data-testid="stSidebar"]:not(:hover) .st-key-btn_filter button { width: 44px !important; min-height: 44px; height: 44px; margin: 0 auto; display: flex !important; align-items: center !important; justify-content: center !important; }
+[data-testid="stSidebar"]:not(:hover) [data-testid="stHorizontalBlock"] { flex-direction: column !important; gap: 0 !important; }
+[data-testid="stSidebar"]:not(:hover) [data-testid="stColumn"] { width: 100% !important; min-width: 0 !important; flex: none !important; }
+[data-testid="stSidebar"]:not(:hover) [data-testid="stColumn"]:has(.st-key-cari) { display: none !important; }
+[data-testid="stSidebar"]:not(:hover) .st-key-btn_filter { width: 44px !important; margin: 0 auto 12px; }
+[data-testid="stSidebar"]:not(:hover) [data-testid="stPopover"] button { width: 44px !important; min-height: 44px; height: 44px; margin: 0 auto;
+  display: flex !important; align-items: center !important; justify-content: center !important; padding: 0 !important; }
+[data-testid="stSidebar"]:not(:hover) [data-testid="stPopoverButton"] { position: relative !important; }
+[data-testid="stSidebar"]:not(:hover) [data-testid="stPopoverButton"] > div { justify-content: center !important; width: 100%; margin: 0 !important; gap: 0 !important; }
+[data-testid="stSidebar"]:not(:hover) [data-testid="stPopoverButton"] div[aria-hidden="true"] { position: absolute !important; width: 0 !important; overflow: hidden !important; }
+
+/* kolom pencarian: teks rata kiri, ikon kaca pembesar di kiri */
+[data-testid="stSidebar"] [data-testid="stTextInput"] input,
+.st-key-cari input { text-align: left !important; padding: 9px 12px 9px 34px !important; background: #FFFFFF !important;
+  border-radius: 8px; color: #1F2A37 !important; border-color: #D5DBE3 !important;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%236B7786' stroke-width='2'><circle cx='7' cy='7' r='5'/><path d='M11 11l3.5 3.5'/></svg>") !important;
+  background-repeat: no-repeat !important; background-position: 11px center !important; }
+[data-testid="stSidebar"] input:focus { border-color: #0B3553 !important; box-shadow: 0 0 0 1px #0B3553 !important; }
+[data-testid="stSidebar"] input::placeholder { text-align: left; }
+
+/* warna pilihan (multiselect, fokus): navy, bukan hijau */
+[data-testid="stSidebar"] [data-baseweb="tag"] { background-color: #0B3553 !important; border-radius: 6px; }
+[data-testid="stSidebar"] [data-baseweb="tag"] span, [data-testid="stSidebar"] [data-baseweb="tag"] svg { color: #FFFFFF !important; fill: #FFFFFF !important; }
+[data-testid="stSidebar"] [data-baseweb="select"] > div:first-child { background: #FFFFFF !important; border-radius: 8px; border-color: #D5DBE3 !important; }
+[data-testid="stSidebar"] [data-baseweb="select"] > div:focus-within,
+[data-testid="stSidebar"] [data-baseweb="input"]:focus-within { border-color: #0B3553 !important; box-shadow: 0 0 0 1px #0B3553 !important; }
+[data-baseweb="menu"] [aria-selected="true"] { background-color: rgba(11,53,83,.12) !important; }
+
+/* tombol filter: netral (putih, garis abu), ikon saja */
+.st-key-btn_filter button { background: #FFFFFF !important; border: 1px solid #D5DBE3 !important; color: #1F2A37 !important;
+  border-radius: 8px; min-height: 2.5rem; box-shadow: none !important; }
+.st-key-btn_filter button:hover { background: #EBEEF3 !important; }
+
+/* panel filter: navy transparan */
+.st-key-panel_filter_buka { background: rgba(11,53,83,.07); border: 1px solid rgba(11,53,83,.22); border-radius: 10px;
+  padding: 10px 10px 4px; margin: 10px 0 6px; }
+.st-key-panel_filter_buka label p { color: #0B3553 !important; }
+.filter-judul { color: #0B3553 !important; font-weight: 700; font-size: .9rem; margin: 2px 0 8px 2px; }
+
+/* tooltip tombol filter: navy transparan */
+[data-testid="stTooltipContent"], [role="tooltip"] { background: rgba(11,53,83,.9) !important; color: #FFFFFF !important; border-radius: 6px; }
+
+/* judul seksi */
+.seksi-side { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; font-weight: 600;
+  color: #8A94A3 !important; margin: 12px 0 6px 4px; }
+
+/* item menu: border tipis, font sama, tanpa bayangan saat fokus; aktif tampak timbul */
+[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] {
+  display: flex; align-items: center; min-height: 40px; padding: 8px 12px; border-radius: 8px;
+  background: #F6F7F9; border: 1px solid #E2E6EC !important; text-decoration: none !important; margin-bottom: 4px;
+  box-shadow: none; outline: none !important; transition: background .15s ease, box-shadow .15s ease; }
+[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] p,
+[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] span { font-size: .95rem !important; line-height: 1.25 !important;
+  font-weight: 500 !important; color: #1F2A37 !important; margin: 0 !important; }
+[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"]:hover { background: #EBEEF3; }
+[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"]:focus,
+[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"]:focus-visible { box-shadow: none; outline: none !important; }
+[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"]:active { box-shadow: 0 1px 3px rgba(11,53,83,.12); }
+.st-key-nav_aktif [data-testid="stPageLink-NavLink"] { background: #FFFFFF !important; border-color: #0B3553 !important;
+  box-shadow: 0 3px 8px rgba(11,53,83,.16) !important; }
+.st-key-nav_aktif [data-testid="stPageLink-NavLink"] p,
+.st-key-nav_aktif [data-testid="stPageLink-NavLink"] span { font-weight: 700 !important; color: #0B3553 !important; }
+
+/* kartu akses */
+.kartu-akses { background: #FFFFFF; border: 1px solid #E2E6EC; border-radius: 10px; padding: 12px 14px; margin: 14px 0 10px; }
+.akun-label { font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; color: #8A94A3 !important; }
+.akun-nama { font-weight: 700; font-size: .95rem; color: #0B3553 !important; }
+.akun-peran { font-size: .8rem; color: #6B7786 !important; }
+
+/* profil (popover): navy transparan */
+[data-testid="stSidebar"] [data-testid="stPopover"] button { background: rgba(11,53,83,.08) !important;
+  border: 1px solid rgba(11,53,83,.22) !important; color: #0B3553 !important; border-radius: 8px; min-height: 2.5rem;
+  box-shadow: none !important; }
+[data-testid="stPopoverBody"] { background: #FFFFFF !important; border: 1px solid rgba(11,53,83,.18) !important;
+  box-shadow: 0 4px 12px rgba(11,53,83,.08) !important; }
+[data-testid="stPopoverBody"] button { background: rgba(11,53,83,.07) !important; color: #0B3553 !important;
+  border: 1px solid rgba(11,53,83,.2) !important; box-shadow: none !important; }
+[data-testid="stPopoverBody"] button p { color: #0B3553 !important; }
 
 /* banner judul */
 .banner { border-radius: 20px; padding: 26px 30px; color: #fff; margin-bottom: 18px;
@@ -153,7 +249,7 @@ def kartu_klik(daftar, kunci: str):
             st.markdown(
                 f'<div class="kpi" style="background:linear-gradient(135deg,{w} 0%,{_terang(w)} 100%)">'
                 f'<div class="lab">{html.escape(lab)}</div><div class="val">{html.escape(str(val))}</div>'
-                f'<div class="sub">{html.escape(sub or "")}</div><div class="klik">🔍 klik untuk rincian</div></div>',
+                f'<div class="sub">{html.escape(sub or "")}</div><div class="klik">klik untuk rincian</div></div>',
                 unsafe_allow_html=True)
             if st.button(f"Rincian {lab}", key=f"kkb_{kunci}_{i}", use_container_width=True):
                 diklik = i

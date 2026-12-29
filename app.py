@@ -5,6 +5,7 @@ Password & alamat database diatur di .streamlit/secrets.toml (lihat README).
 """
 import hashlib
 import hmac
+import html
 import io
 from datetime import date
 
@@ -21,9 +22,9 @@ import olah
 import sumber_excel as S
 import tampilan as T
 
-VERSI_KODE = "8 Des 2026 · v15"  # dinaikkan setiap ada update kode, untuk cek apakah website sudah memakai kode terbaru
+VERSI_KODE = "29 Des 2026 · v23"  # dinaikkan setiap ada update kode, untuk cek apakah website sudah memakai kode terbaru
 
-st.set_page_config(page_title="Tracking Pengadaan Biomassa", page_icon="📋", layout="wide")
+st.set_page_config(page_title="Tracking Pengadaan Biomassa", layout="wide")
 T.pasang_gaya()
 
 
@@ -44,7 +45,7 @@ def rahasia(kunci, bawaan=None):
 def login():
     if st.session_state.get("masuk"):
         return True
-    T.banner("📋 Tracking Progress Pengadaan Biomassa", "Rendan & Laksdan Biomassa · masuk untuk mulai", "hijau")
+    T.banner("Tracking Progress Pengadaan Biomassa", "Rendan & Laksdan Biomassa · masuk untuk mulai", "hijau")
     # password juga dicari di bawah [database], kalau baris password tidak sengaja ditaruh di bawah judul itu
     pw_benar = rahasia("password") or rahasia("database.password")
     pw_lihat = rahasia("password_view") or rahasia("database.password_view")  # akun "lihat saja" (opsional)
@@ -52,7 +53,7 @@ def login():
     pw_lihat = str(pw_lihat).strip() if pw_lihat else None
     if not pw_benar:
         # AMAN: tanpa password di Secrets, website DIKUNCI (tidak pernah terbuka tanpa password)
-        st.error("🔒 Website dikunci karena password belum diatur di **Secrets**. Admin: buka share.streamlit.io → "
+        st.error("Website dikunci karena password belum diatur di **Secrets**. Admin: buka share.streamlit.io → "
                  "app ini → ⋮ → **Settings → Secrets**, lalu tulis `password = \"...\"` di **baris paling atas** "
                  "(di atas `[database]`), simpan, dan tunggu ±1 menit.")
         st.stop()
@@ -136,38 +137,95 @@ DATA = olah.lengkapi(muat_data(ENGINE, versi_data()))
 # ---------------------------------------------------------------------------
 # Sidebar: menu & filter
 # ---------------------------------------------------------------------------
+def _balik_filter():
+    st.session_state["filter_buka"] = not st.session_state.get("filter_buka", False)
+
+
+# ---------------------------------------------------------------------------
+# Navigasi & sidebar (Overview / Projects / Analytics, ikon Material)
+# Halaman dipanggil lewat lambda supaya fungsi halaman yang didefinisikan di bawah tetap bisa dipakai.
+# ---------------------------------------------------------------------------
+SEKSI_MENU = {
+    "Overview": [
+        ("Ringkasan", lambda: halaman_ringkasan(), "ringkasan", True, ":material/home:"),
+        ("Riwayat Update", lambda: halaman_riwayat(), "riwayat", False, ":material/history:"),
+    ],
+    "Projects": [
+        ("Tracking", lambda: halaman_data(), "tracking", False, ":material/assignment:"),
+        ("Per PIC", lambda: halaman_pic(), "per-pic", False, ":material/group:"),
+    ],
+    "Analytics": [
+        ("Hari Terkontrak", lambda: halaman_hari(), "hari-terkontrak", False, ":material/schedule:"),
+        ("DRP vs Realisasi", lambda: halaman_drp(), "drp-vs-realisasi", False, ":material/query_stats:"),
+    ],
+}
+SEKSI_ST = {
+    seksi: [st.Page(fn, title=judul, url_path=url, default=bawaan_default)
+            for judul, fn, url, bawaan_default, _ikon in daftar]
+    for seksi, daftar in SEKSI_MENU.items()
+}
+# dicari berdasarkan judul: halaman default Streamlit punya url_path kosong
+IKON_HALAMAN = {judul: ikon for daftar in SEKSI_MENU.values() for judul, _f, _u, _d, ikon in daftar}
+NAVIGASI = st.navigation(SEKSI_ST, position="hidden")
+
 with st.sidebar:
-    st.markdown(f"## 🌿 Tracking Pengadaan\nHalo, **{NAMA}** 👋")
-    st.caption(f"Versi kode: {VERSI_KODE}")
-    st.markdown('<span style="background:#FFFFFF;color:#0B5D45;border-radius:999px;padding:3px 12px;font-weight:700;'
-                f'font-size:0.85rem">{"✏️ Editor (bisa ubah data)" if BISA_EDIT else "👁️ Lihat saja (view only)"}</span>',
-                unsafe_allow_html=True)
+    st.markdown(
+        '<div class="brand"><div class="brand-judul">Tracking Pengadaan</div>'
+        '<div class="brand-sub">Biomassa · Rendan &amp; Laksdan</div></div>',
+        unsafe_allow_html=True)
     if not DB_URL:
-        st.warning("Mode coba (database lokal). Data **tidak permanen** di Streamlit Cloud. "
-                   "Isi `[database] url` di Secrets supaya data tersimpan & bisa dipakai bersama.")
-    daftar_menu = ["📊 Ringkasan", "📋 Tracking", "👥 Per PIC", "⏱️ Hari Terkontrak", "🎯 DRP vs Realisasi",
-                   "✏️ Tambah / Ubah", "📤 Upload & Download", "🕘 Riwayat Update"]
-    if not BISA_EDIT:
-        daftar_menu = [m for m in daftar_menu if m != "✏️ Tambah / Ubah"]
-        daftar_menu = [("⬇️ Download" if m == "📤 Upload & Download" else m) for m in daftar_menu]
-    menu = st.radio("Menu", daftar_menu, label_visibility="collapsed")
-    st.divider()
-    st.markdown("**Filter**")
+        st.warning("Mode coba (database lokal). Data tidak permanen di Streamlit Cloud. "
+                   "Isi `[database] url` di Secrets supaya data tersimpan dan bisa dipakai bersama.")
+
+    # baris pencarian + tombol ikon filter. Panel filter terbuka di dalam sidebar (di bawah pencarian).
+    kol_cari, kol_filter = st.columns([5, 1], vertical_alignment="center", gap="small")
+    with kol_cari, st.container(key="cari"):
+        cari = st.text_input("Cari", placeholder="Cari PLTU, mitra, nomor, PIC", label_visibility="collapsed")
+    with kol_filter, st.container(key="btn_filter"):
+        st.button("", icon=":material/filter_alt:", key="tombol_filter", on_click=_balik_filter, help="Filter data")
+
     tahun_ada = sorted({int(t) for t in DATA["tahun"].dropna()}, reverse=True) if not DATA.empty else []
     th_ini = date.today().year
     bawaan = [th_ini] if th_ini in tahun_ada else tahun_ada[:1]
-    pilih_tahun = st.multiselect("Tahun", tahun_ada, default=bawaan, placeholder="Semua tahun")
-    pilih_genco = st.multiselect("Genco", sorted(DATA["genco"].dropna().unique()) if not DATA.empty else [],
-                                 placeholder="Semua genco")
-    pilih_status = st.multiselect("Status", K.STATUS_URUT, placeholder="Semua status")
-    cari = st.text_input("Cari (PLTU, mitra, nomor, PIC…)")
-    st.divider()
-    if st.button("🔄 Muat ulang data", use_container_width=True):
-        data_berubah()
-        st.rerun()
-    if st.button("Keluar", use_container_width=True):
-        st.session_state.clear()
-        st.rerun()
+    simpan = st.session_state.setdefault("filter_nilai", {"tahun": bawaan, "genco": [], "status": []})
+    if st.session_state.get("filter_buka", False):
+        with st.container(key="panel_filter_buka"):
+            st.markdown('<div class="filter-judul">Filter data</div>', unsafe_allow_html=True)
+            pilih_tahun = st.multiselect("Tahun", tahun_ada, default=simpan["tahun"], placeholder="Semua tahun",
+                                         key="f_tahun")
+            pilih_genco = st.multiselect("Genco", sorted(DATA["genco"].dropna().unique()) if not DATA.empty else [],
+                                         default=simpan["genco"], placeholder="Semua genco", key="f_genco")
+            pilih_status = st.multiselect("Status", K.STATUS_URUT, default=simpan["status"],
+                                          placeholder="Semua status", key="f_status")
+        simpan.update(tahun=pilih_tahun, genco=pilih_genco, status=pilih_status)
+    else:
+        pilih_tahun, pilih_genco, pilih_status = simpan["tahun"], simpan["genco"], simpan["status"]
+
+    for seksi, daftar in SEKSI_ST.items():
+        st.markdown(f'<div class="seksi-side">{seksi}</div>', unsafe_allow_html=True)
+        for halaman in daftar:
+            ikon = IKON_HALAMAN.get(halaman.title)
+            aktif = halaman.url_path == NAVIGASI.url_path
+            kunci = "nav_aktif" if aktif else "nav_" + halaman.url_path.replace("-", "_")
+            with st.container(key=kunci):
+                st.page_link(halaman, label=halaman.title, icon=ikon)
+
+    st.markdown(
+        f'<div class="kartu-akses"><div class="akun-label">Akses</div>'
+        f'<div class="akun-nama">{"Editor" if BISA_EDIT else "Lihat saja"}</div>'
+        f'<div class="akun-peran">{"Bisa menambah dan mengubah data" if BISA_EDIT else "Hanya melihat dan mengunduh data"}</div></div>',
+        unsafe_allow_html=True)
+
+    with st.popover(NAMA, icon=":material/account_circle:", use_container_width=True):
+        st.markdown(f"**{NAMA}**")
+        st.caption("Editor" if BISA_EDIT else "Lihat saja")
+        st.divider()
+        if st.button("Muat ulang data", use_container_width=True):
+            data_berubah()
+            st.rerun()
+        if st.button("Keluar", use_container_width=True):
+            st.session_state.clear()
+            st.rerun()
 
 
 def saring(df: pd.DataFrame) -> pd.DataFrame:
@@ -249,7 +307,7 @@ def tabel_filter(t: pd.DataFrame, kunci: str, tinggi: int = 430, bisa_edit: dict
         if pilihan:
             ada = sorted({v for v in t[k].astype(str) if v and v not in pilihan})
             kw |= {"cellEditor": "agSelectCellEditor", "cellEditorParams": {"values": [""] + list(pilihan) + ada}}
-        gb.configure_column(k, headerName=f"✏️ {k}", **kw)
+        gb.configure_column(k, headerName=f"{k}", **kw)
     gb.configure_grid_options(enableCellTextSelection=not bisa_edit, ensureDomOrder=True, stopEditingWhenCellsLoseFocus=True,
                               singleClickEdit=False,
                               localeText={"filterOoo": "Filter…", "contains": "Mengandung", "equals": "Sama dengan",
@@ -307,10 +365,10 @@ def tombol_simpan(perubahan: dict, judul_kartu: str):
     n_kolom = sum(len(v) for v in perubahan.values())
     st.info(f"Ada perubahan yang belum disimpan: **{len(perubahan)}** pengadaan, **{n_kolom}** sel.")
     c1, c2 = st.columns([1, 3])
-    if c1.button("💾 Simpan perubahan", type="primary", key=f"simpan_rinci_{judul_kartu}"):
+    if c1.button("Simpan perubahan", type="primary", key=f"simpan_rinci_{judul_kartu}"):
         db.ubah(ENGINE, perubahan, NAMA, f"Rincian kartu ({judul_kartu})")
         data_berubah()
-        st.toast("Tersimpan ✅")
+        st.toast("Tersimpan")
         st.rerun()
     if c2.button("Batalkan", key=f"batal_rinci_{judul_kartu}"):
         data_berubah()
@@ -325,9 +383,9 @@ KOLOM_TOTAL_NON = ["id", "tahun", "pekerjaan", "jangka_waktu", "mitra_pemasok", 
 
 _JS_PROGRESS_TEKS = """function(p){
   var t = p.value; var s = p.data ? p.data._status : '';
-  if (!t && p.data && p.data._tahap) { return '🔵 ' + p.data._tahap; }
+  if (!t && p.data && p.data._tahap) { return p.data._tahap; }
   if (!t) { t = s || ''; }
-  var ikon = {'Terkontrak':'✅ ','Gagal':'❌ ','Batal':'❌ ','Hold':'❓ ','Perlu Dicek':'❗ '}[t] || '';
+  var ikon = {'Terkontrak':'','Gagal':'','Batal':'','Hold':'','Perlu Dicek':''}[t] || '';
   if (!ikon && s && s !== t) { return t + '  (' + s + ')'; }
   return ikon + t;
 }"""
@@ -387,7 +445,7 @@ def _alasan(r) -> str:
         ket.insert(0, "Progress Pengadaan diisi **Hold**.")
     if not (olah.teks(r.get("keterangan_pengadaan")) or olah.teks(r.get("keterangan_rks"))) and st_ != "Perlu Dicek":
         ket.append("_Belum ada keterangan alasannya. Isi kolom Keterangan Pengadaan (bisa langsung diedit di tabel "
-                   "Tracking, atau lewat menu ✏️ Tambah / Ubah)._")
+                   "Tracking, atau lewat bagian Tambah / Ubah di halaman Tracking)._")
     return "\n\n".join(ket)
 
 
@@ -439,15 +497,15 @@ def _grid_total(t: pd.DataFrame, kunci: str, tinggi: int):
             if pilihan:
                 ada = sorted({v for v in t[lab].astype(str) if v and v not in pilihan})
                 kw |= {"cellEditor": "agSelectCellEditor", "cellEditorParams": {"values": [""] + list(pilihan) + ada}}
-            gb.configure_column(lab, headerName=f"✏️ {lab}", **kw)
+            gb.configure_column(lab, headerName=f"{lab}", **kw)
     prog = K.LABEL["tahapan"]
     gb.configure_column(prog, valueFormatter=JsCode(_JS_PROGRESS_TEKS), cellStyle=JsCode(_JS_PROGRESS_WARNA),
-                        editable=BISA_EDIT, headerName=("✏️ " if BISA_EDIT else "") + prog, tooltipField="_alasan",
+                        editable=BISA_EDIT, headerName=prog, tooltipField="_alasan",
                         filterValueGetter=JsCode("function(p){return p.data['%s'] || p.data._tahap || p.data._status;}" % prog))
     due = K.LABEL["due_date"]
     if due in t.columns:
         gb.configure_column(due, cellStyle=JsCode(_JS_DUE_WARNA), editable=BISA_EDIT,
-                            headerName=("✏️ " if BISA_EDIT else "") + due)
+                            headerName=due)
     gb.configure_selection("single", use_checkbox=False)
     gb.configure_grid_options(ensureDomOrder=True, stopEditingWhenCellsLoseFocus=True, tooltipShowDelay=200,
                               tooltipInteraction=True,
@@ -477,13 +535,13 @@ def rincian_total(judul_kartu: str, d: pd.DataFrame):
     non = x[x["kategori"] == "Non Molekul"]
     st.caption("Ketik di kotak bawah judul kolom untuk memfilter. **Klik satu baris** untuk melihat penjelasannya "
                "(misal kenapa Gagal / Batal / Hold / Perlu Dicek)."
-               + (" Kolom berlatar kuning (✏️) bisa diedit dengan **klik 2x**." if BISA_EDIT else ""))
+               + (" Kolom berlatar kuning bisa diedit dengan **klik 2x**." if BISA_EDIT else ""))
     st.caption("Due Date (sesuai target metode: PL & Penunjukan 30 hari, Tender Terbatas 60, Tender Terbuka 90): "
-               "🟩 aman (sisa > 50% target) · 🟨 sedang (20–50%) · 🟧 mendekati (< 20%) · 🟥 lewat. "
-               "Progress: ✅ Terkontrak · ❌ Gagal/Batal · ❓ Hold · ❗ Perlu Dicek (arahkan mouse ke sel untuk penjelasan).")
+               "aman (sisa > 50% target) · sedang (20–50%) · mendekati (< 20%) · lewat. "
+               "Progress: Terkontrak · Gagal/Batal · Hold · Perlu Dicek (arahkan mouse ke sel untuk penjelasan).")
     perubahan, ids, pilih = {}, set(), None
-    for nama, bag, kolom, tinggi in (("🌿 Molekul", mol, KOLOM_TOTAL_MOL, 420),
-                                     ("🧾 Non Molekul", non, KOLOM_TOTAL_NON, 300)):
+    for nama, bag, kolom, tinggi in (("Molekul", mol, KOLOM_TOTAL_MOL, 420),
+                                     ("Non Molekul", non, KOLOM_TOTAL_NON, 300)):
         T.judul(f"{nama} ({len(bag)})", "#0F5C46" if "Molekul" == nama[2:] else "#0D9488")
         if bag.empty:
             st.caption("Tidak ada.")
@@ -501,17 +559,17 @@ def rincian_total(judul_kartu: str, d: pd.DataFrame):
             nama_p = " · ".join(str(v) for v in (r.get("pltu") or r.get("pekerjaan"), r.get("jenis_biomassa"),
                                                  r.get("mitra_pemasok") or r.get("calon_penyedia")) if olah.teks(v))
             with st.container(border=True):
-                st.markdown(f"**ℹ️ Penjelasan #{pilih}** · {nama_p} · {T.label_status(r.get('status'))}")
+                st.markdown(f"**Penjelasan #{pilih}** · {nama_p} · {T.label_status(r.get('status'))}")
                 st.markdown(_alasan(r))
     tombol_simpan(perubahan, judul_kartu)
     st.caption(f"Filter di samping kiri: {LABEL_FILTER} · **{len(ids)} dari {len(d)} pengadaan** tampil")
-    st.download_button("⬇️ Download daftar ini (Excel)", ekspor.buat_excel(d[d["id"].isin(ids)]),
+    st.download_button("Download daftar ini (Excel)", ekspor.buat_excel(d[d["id"].isin(ids)]),
                        file_name=f"Rincian_Total_Pengadaan_{date.today():%Y%m%d}.xlsx")
 
 
 def rincian_kartu(judul_kartu: str, d: pd.DataFrame):
     """Jendela pop-up berisi daftar pengadaan di balik angka kartu."""
-    @st.dialog(f"🔍 Rincian: {judul_kartu}", width="large")
+    @st.dialog(f"Rincian: {judul_kartu}", width="large")
     def _isi():
         if d.empty:
             st.caption(f"Filter: {LABEL_FILTER} · **0 pengadaan**")
@@ -536,19 +594,19 @@ def rincian_kartu(judul_kartu: str, d: pd.DataFrame):
             t = t.drop(columns=["catatan"])
         t = kosongkan_teks(t).rename(columns=K.LABEL | {"id": "ID", "status": "Status", "hari": "Hari",
                                                         "catatan": "Catatan"})
-        st.caption("Ketik di kotak bawah judul kolom untuk memfilter (misal PLTU, metode, PIC), atau klik ☰ di judul "
+        st.caption("Ketik di kotak bawah judul kolom untuk memfilter (misal PLTU, metode, PIC), atau klik judul kolom "
                    "kolom untuk pilihan filter lain. Klik judul kolom untuk mengurutkan.")
         edit_lab = {K.LABEL[k]: v for k, v in EDIT_RINCIAN.items()} if BISA_EDIT else None
         if BISA_EDIT:
-            st.caption("✏️ Kolom berlatar kuning bisa diedit: **klik 2x** sel → ubah → Enter. Tanggal ditulis "
-                       "DD/MM/YYYY. Setelah selesai, tekan **💾 Simpan perubahan** di bawah tabel.")
+            st.caption("Kolom berlatar kuning bisa diedit: **klik 2x** sel → ubah → Enter. Tanggal ditulis "
+                       "DD/MM/YYYY. Setelah selesai, tekan **Simpan perubahan** di bawah tabel.")
         lolos = tabel_filter(t, f"grid_{judul_kartu}_{versi_data()}", bisa_edit=edit_lab)
         if BISA_EDIT:
             simpan_rincian(t, lolos, d, judul_kartu)
         ids = set(pd.to_numeric(lolos["ID"], errors="coerce").dropna().astype(int)) if "ID" in lolos else set(x["id"])
         x = x[x["id"].isin(ids)]
         st.caption(f"Filter di samping kiri: {LABEL_FILTER} · **{len(x)} dari {len(d)} pengadaan** tampil")
-        st.download_button("⬇️ Download daftar ini (Excel)", ekspor.buat_excel(d[d["id"].isin(ids)]),
+        st.download_button("Download daftar ini (Excel)", ekspor.buat_excel(d[d["id"].isin(ids)]),
                            file_name=f"Rincian_{judul_kartu.replace(' ', '_').replace('/', '')}_{date.today():%Y%m%d}.xlsx")
         if x.empty:
             return
@@ -575,14 +633,14 @@ def rincian_kartu(judul_kartu: str, d: pd.DataFrame):
             st.dataframe(rp, use_container_width=True,
                          column_config={"PIC": st.column_config.TextColumn(width="medium")})
         if BISA_EDIT:
-            st.caption("Untuk mengubah data, pakai menu **📋 Tracking** atau **✏️ Tambah / Ubah** (cari dengan ID di atas).")
+            st.caption("Untuk mengubah data, pakai halaman **Tracking** (bagian Daftar Pengadaan atau Tambah / Ubah), cari dengan ID di atas.")
     _isi()
 
 
 def halaman_ringkasan():
-    T.banner("📊 Ringkasan Progress Pengadaan", f"Filter: {LABEL_FILTER} · {len(DF)} pengadaan", "hijau")
+    T.banner("Ringkasan Progress Pengadaan", f"Filter: {LABEL_FILTER} · {len(DF)} pengadaan", "hijau")
     if DF.empty:
-        st.info("Belum ada data. Buka menu **📤 Upload & Download** untuk mengisi data awal.")
+        st.info("Belum ada data. Buka halaman **Tracking**, lalu pilih bagian **Upload & Download** untuk mengisi data awal.")
         return
     jml = DF["status"].value_counts()
     n = len(DF)
@@ -658,10 +716,10 @@ def halaman_ringkasan():
         h["Sesuai Target"] = ter.assign(ok=ter["hari"] <= ter["target_hari"]).groupby("metode")["ok"].mean().map("{:.0%}".format)
         st.dataframe(h, use_container_width=True)
 
-    T.judul("⏰ Proses yang sudah lewat due date", "#DC2626")
+    T.judul("Proses yang sudah lewat due date", "#DC2626")
     lewat = lewat_due
     if lewat.empty:
-        st.success("Tidak ada pengadaan yang lewat due date. 👍")
+        st.success("Tidak ada pengadaan yang lewat due date.")
     else:
         st.dataframe(lewat[["id", "metode", "pltu", "jenis_biomassa", "pic_pengadaan", "due_date", "tahapan", "hari"]]
                      .rename(columns=K.LABEL), hide_index=True, use_container_width=True)
@@ -774,9 +832,9 @@ def bandingkan(asli: pd.DataFrame, baru: pd.DataFrame):
 
 
 def halaman_tracking():
-    T.banner("📋 Tracking Progress Pengadaan",
-             f"Filter: {LABEL_FILTER} · Klik sel untuk mengubah, lalu tekan 💾 Simpan perubahan. "
-             "Tambah baris di bawah tabel; hapus baris dengan mencentang kotak di kiri lalu tekan 🗑️."
+    T.banner("Tracking Progress Pengadaan",
+             f"Filter: {LABEL_FILTER} · Klik sel untuk mengubah, lalu tekan Simpan perubahan. "
+             "Tambah baris di bawah tabel; hapus baris dengan mencentang kotak di kiri lalu pilih hapus baris."
              if BISA_EDIT else f"Filter: {LABEL_FILTER} · Mode lihat saja", "biru")
     st.caption("Status: " + " · ".join(T.label_status(s) for s in K.STATUS_URUT))
     mode = st.segmented_control("Tampilan kolom", ["Ringkas", "Lengkap"], default="Ringkas")
@@ -814,12 +872,12 @@ def halaman_tracking():
                 st.info(f"Perubahan belum disimpan: **{len(tambah)}** baris baru, **{len(ubah)}** baris diubah, "
                         f"**{len(hapus)}** baris dihapus.")
                 c1, c2 = st.columns([1, 4])
-                if c1.button("💾 Simpan perubahan", key=f"simpan_{kunci}", type="primary"):
+                if c1.button("Simpan perubahan", key=f"simpan_{kunci}", type="primary"):
                     db.tambah(ENGINE, tambah, NAMA, f"Tabel ({nama})")
                     db.ubah(ENGINE, ubah, NAMA, f"Tabel ({nama})")
                     db.hapus(ENGINE, hapus, NAMA, f"Tabel ({nama})")
                     data_berubah()
-                    st.toast("Tersimpan ✅")
+                    st.toast("Tersimpan")
                     st.rerun()
                 if c2.button("Batalkan", key=f"batal_{kunci}"):
                     data_berubah()
@@ -830,7 +888,7 @@ def halaman_tracking():
 # Halaman: Per PIC
 # ---------------------------------------------------------------------------
 def halaman_pic():
-    T.banner("👥 Jumlah Pengadaan per PIC",
+    T.banner("Jumlah Pengadaan per PIC",
              f"Filter: {LABEL_FILTER} · Kalau satu pengadaan dipegang 2 PIC (misal 'Febri/Tutuko'), "
              "dihitung untuk masing-masing PIC.", "ungu")
     peran = st.segmented_control("Peran", ["PIC Pengadaan (Laksdan)", "PIC RKS (Rendan)"],
@@ -882,8 +940,9 @@ def _pilih(label, opsi, nilai, key):
 
 
 def halaman_form():
-    T.banner("✏️ Tambah / Ubah Data Pengadaan", "Isi atau perbarui satu pengadaan lewat form", "oranye")
-    pilihan = ["➕ Tambah pengadaan baru"]
+    T.judul("Tambah / Ubah Data Pengadaan")
+    st.caption("Isi atau perbarui satu pengadaan lewat form")
+    pilihan = ["Tambah pengadaan baru"]
     peta = {}
     for r in DF.sort_values("id", ascending=False).to_dict("records"):
         teks = f"#{int(r['id'])} · {r.get('tahun') or '-'} · {r.get('metode') or r.get('kategori') or '-'} · " \
@@ -966,32 +1025,32 @@ def halaman_form():
     nilai["volume_kontrak"] = num("Volume Kontrak Total (MT)", "volume_kontrak", c[2])
     nilai["tanggal_kontrak"] = tgl("Tanggal Terkontrak", "tanggal_kontrak", c[3])
     if nilai["tanggal_kontrak"] and nilai["tahapan"] != "Terkontrak":
-        st.caption("💡 Tanggal terkontrak sudah diisi — jangan lupa ubah *Progress Pengadaan* menjadi **Terkontrak**.")
+        st.caption("Tanggal terkontrak sudah diisi — jangan lupa ubah *Progress Pengadaan* menjadi **Terkontrak**.")
 
     st.divider()
     c1, c2, c3 = st.columns([1, 1, 3])
     if baru:
-        if c1.button("➕ Simpan sebagai data baru", type="primary"):
+        if c1.button("Simpan sebagai data baru", type="primary"):
             if not (nilai["pltu"] or nilai["pekerjaan"]):
                 st.error("Isi minimal PLTU / Lokasi atau Nama Pekerjaan.")
             else:
                 db.tambah(ENGINE, [nilai], NAMA, "Form")
                 data_berubah()
-                st.success("Data baru tersimpan ✅")
+                st.success("Data baru tersimpan")
                 st.rerun()
     else:
-        if c1.button("💾 Simpan perubahan", type="primary"):
+        if c1.button("Simpan perubahan", type="primary"):
             lama = olah.rapikan_baris({k: r.get(k) for k in nilai})
             barunya = olah.rapikan_baris(nilai)
             beda = {k: v for k, v in barunya.items() if not S._sama(v, lama.get(k))}
             if beda:
                 db.ubah(ENGINE, {int(r["id"]): beda}, NAMA, "Form")
                 data_berubah()
-                st.success(f"{len(beda)} kolom diperbarui ✅")
+                st.success(f"{len(beda)} kolom diperbarui")
                 st.rerun()
             else:
                 st.info("Tidak ada yang berubah.")
-        with c2.popover("🗑️ Hapus data ini"):
+        with c2.popover("Hapus data ini"):
             st.write("Yakin mau menghapus data ini? Tidak bisa dibatalkan.")
             if st.button("Ya, hapus", type="primary"):
                 db.hapus(ENGINE, [int(r["id"])], NAMA, "Form")
@@ -1000,7 +1059,7 @@ def halaman_form():
         c3.caption(f"Terakhir diubah oleh **{r.get('diubah_oleh') or '-'}** pada {r.get('diubah_pada') or '-'}")
         rw = muat_riwayat(ENGINE, versi_data())
         rw = rw[rw["id_pengadaan"] == int(r["id"])]
-        with st.expander(f"🕘 Riwayat data ini ({len(rw)} catatan)"):
+        with st.expander(f"Riwayat data ini ({len(rw)} catatan)"):
             if rw.empty:
                 st.caption("Belum ada riwayat perubahan untuk data ini.")
             else:
@@ -1020,7 +1079,8 @@ NAMA_JENIS = {
 
 
 def halaman_download():
-    T.banner("⬇️ Download Excel", "Unduh data tracking (akun lihat saja tidak bisa upload/ubah data)", "toska")
+    T.judul("Download Excel")
+    st.caption("Unduh data tracking (akun lihat saja tidak bisa upload/ubah data)")
     _isi_download()
 
 
@@ -1028,15 +1088,16 @@ def _isi_download():
     st.markdown("File Excel berisi sheet **Ringkasan**, **Rekap PIC**, satu sheet per **metode** "
                 "(mirip Excel tracking), dan sheet **Data** (bisa diedit lalu di-upload kembali).")
     c = st.columns(2)
-    c[0].download_button(f"⬇️ Download sesuai filter ({len(DF)} baris)", ekspor.buat_excel(DF),
+    c[0].download_button(f"Download sesuai filter ({len(DF)} baris)", ekspor.buat_excel(DF),
                          file_name=f"Tracking_Pengadaan_{date.today():%Y%m%d}.xlsx", use_container_width=True)
-    c[1].download_button(f"⬇️ Download semua data ({len(DATA)} baris)", ekspor.buat_excel(DATA),
+    c[1].download_button(f"Download semua data ({len(DATA)} baris)", ekspor.buat_excel(DATA),
                          file_name=f"Tracking_Pengadaan_Semua_{date.today():%Y%m%d}.xlsx", use_container_width=True)
 
 
 def halaman_upload():
-    T.banner("📤 Upload & Download Excel", "Update banyak data sekaligus dari file Excel, atau unduh cadangan", "toska")
-    t1, t2, t3 = st.tabs(["⬆️ Upload Excel", "⬇️ Download Excel", "⚠️ Hapus semua data"])
+    T.judul("Upload & Download Excel")
+    st.caption("Update banyak data sekaligus dari file Excel, atau unduh cadangan")
+    t1, t2, t3 = st.tabs(["Upload Excel", "Download Excel", "Hapus semua data"])
 
     with t1:
         st.markdown("""
@@ -1096,14 +1157,14 @@ Bisa upload **satu atau beberapa file sekaligus**:
                                           "Sebelum": str(lama.at[i, k]) if i in lama.index else "",
                                           "Sesudah": str(v)})
                     st.dataframe(pd.DataFrame(rinci), hide_index=True)
-            if (tambah or ubah) and st.button("💾 Simpan ke database", type="primary"):
+            if (tambah or ubah) and st.button("Simpan ke database", type="primary"):
                 with st.spinner("Menyimpan…"):
                     cara = "Upload Excel: " + ", ".join(isi)
                     db.tambah(ENGINE, tambah, NAMA, cara[:200])
                     db.ubah(ENGINE, ubah, NAMA, cara[:200])
                 data_berubah()
                 st.session_state.pop("upload_sidik", None)
-                st.success(f"Selesai! {len(tambah)} baris ditambahkan, {len(ubah)} baris diperbarui ✅")
+                st.success(f"Selesai! {len(tambah)} baris ditambahkan, {len(ubah)} baris diperbarui")
             elif not (tambah or ubah):
                 st.info("Tidak ada perubahan — semua data di file sudah sama dengan database.")
 
@@ -1129,7 +1190,7 @@ WARNA_AKSI = {"Tambah": "#16A34A", "Ubah": "#2563EB", "Hapus": "#DC2626", "Hapus
 
 
 def halaman_riwayat():
-    T.banner("🕘 Riwayat Update Data",
+    T.banner("Riwayat Update Data",
              "Siapa mengubah data apa, dan kapan. Tercatat otomatis dari tabel, form, dan upload Excel.", "nila")
     rw = muat_riwayat(ENGINE, versi_data())
     if rw.empty:
@@ -1176,14 +1237,14 @@ def halaman_riwayat():
 
     T.judul(f"Detail perubahan ({len(d)} catatan)", "#2563EB")
     tampil = d.drop(columns=["tanggal", "id"]).copy()
-    tampil["aksi"] = tampil["aksi"].map(lambda a: {"Tambah": "🟢 Tambah", "Ubah": "🔵 Ubah", "Hapus": "🔴 Hapus",
-                                                    "Hapus semua": "⛔ Hapus semua",
-                                                    "Ganti DRP": "🎯 Ganti DRP"}.get(a, a))
+    tampil["aksi"] = tampil["aksi"].map(lambda a: {"Tambah": "Tambah", "Ubah": "Ubah", "Hapus": "Hapus",
+                                                    "Hapus semua": "Hapus semua",
+                                                    "Ganti DRP": "Ganti DRP"}.get(a, a))
     st.dataframe(tampil.rename(columns=LABEL_RIWAYAT), hide_index=True, use_container_width=True, height=520,
                  column_config={"ID": st.column_config.NumberColumn(format="%d")})
     buf = io.BytesIO()
     d.drop(columns=["tanggal"]).rename(columns=LABEL_RIWAYAT).to_excel(buf, index=False, sheet_name="Riwayat")
-    st.download_button("⬇️ Download riwayat (sesuai filter)", buf.getvalue(),
+    st.download_button("Download riwayat (sesuai filter)", buf.getvalue(),
                        file_name=f"Riwayat_Update_{date.today():%Y%m%d}.xlsx")
 
 
@@ -1199,7 +1260,7 @@ def _fmt_hari(v):
 
 
 def halaman_hari():
-    T.banner("⏱️ Hari Terkontrak & % Pencapaian",
+    T.banner("Hari Terkontrak & % Pencapaian",
              "Hari kalender dari Tanggal Nodin RKS sampai Tanggal Terkontrak, per semester (seperti sheet Count Hari Terkontrak)",
              "merah")
     if DATA.empty:
@@ -1210,7 +1271,7 @@ def halaman_hari():
     tahun = c[0].selectbox("Tahun", sorted(th_kontrak | {date.today().year}, reverse=True), key="hari_tahun")
     c[1].caption("Dihitung dari **semua data Molekul** (filter Tahun/Genco di kiri tidak dipakai di halaman ini). "
                  "Cut off & target bisa diubah di file `kinerja.py`.")
-    tabs = st.tabs(["Semester I", "Semester II", "Gabungan Semester I + II", "📈 Antar tahun"])
+    tabs = st.tabs(["Semester I", "Semester II", "Gabungan Semester I + II", "Antar tahun"])
     for sm, tab in zip(["Semester I", "Semester II", "Gabungan"], tabs[:3]):
         with tab:
             _tampil_semester(tahun, sm)
@@ -1286,12 +1347,12 @@ def _tampil_semester(tahun, sm):
                      hide_index=True, use_container_width=True, height=420,
                      column_config={"Tgl Nodin RKS": st.column_config.DateColumn(format="DD/MM/YYYY"),
                                     "Tgl Terkontrak": st.column_config.DateColumn(format="DD/MM/YYYY")})
-        st.caption("🟩 sesuai target · 🟥 melebihi target")
+        st.caption("sesuai target · melebihi target")
     else:
         st.info("Belum ada pengadaan Molekul yang terkontrak pada periode ini.")
 
     blm = KJ.belum_terkontrak(DATA, tahun, sm)
-    with st.expander(f"⏳ Sudah lewat cut off Nodin RKS tapi belum terkontrak ({len(blm)}) — info saja, tidak masuk rata-rata"):
+    with st.expander(f"Sudah lewat cut off Nodin RKS tapi belum terkontrak ({len(blm)}) — info saja, tidak masuk rata-rata"):
         if blm.empty:
             st.caption("Tidak ada.")
         else:
@@ -1301,7 +1362,7 @@ def _tampil_semester(tahun, sm):
                                                                 "tahapan": "Progress", "status": "Status",
                                                                 "pic_pengadaan": "PIC Pengadaan"}),
                          hide_index=True, use_container_width=True)
-    with st.expander("ℹ️ Cara hitung"):
+    with st.expander("Cara hitung"):
         st.markdown("""
 - **Hari terkontrak** = Tanggal Terkontrak − Tanggal Nodin RKS (hari kalender). Hanya pengadaan **Molekul** berstatus **Terkontrak**.
 - **Semester I**: terkontrak s.d. 30 Juni, Nodin RKS paling lambat **31 Maret** (Tender Terbuka), **30 April** (Tender Terbatas), **31 Mei** (Pengadaan & Penunjukan Langsung).
@@ -1326,7 +1387,7 @@ def _tabel_vol(t: pd.DataFrame, tinggi=None):
 
 
 def halaman_drp():
-    T.banner("🎯 DRP vs Realisasi",
+    T.banner("DRP vs Realisasi",
              "Bandingkan volume di DRP (Dokumen Rencana Pengadaan) dengan yang sudah terkontrak & masih proses", "emas")
     semua_drp = muat_drp(ENGINE, versi_data())
     th_drp = {int(t) for t in semua_drp["tahun"].dropna()}
@@ -1337,8 +1398,8 @@ def halaman_drp():
     drp_th = semua_drp[semua_drp["tahun"] == tahun]
     real_th = DATA[DATA["tahun"] == tahun] if not DATA.empty else DATA
     c[1].caption(f"DRP {tahun}: **{len(drp_th)} paket** · Data tracking tahun {tahun}: **{len(real_th)} pengadaan**. "
-                 "Realisasi = data tracking dengan Tahun yang sama. Upload DRP terbaru di tab **⬆️ Update DRP**.")
-    nama_tab = ["📊 Ringkasan", "📍 Per lokasi", "📄 Data DRP"] + (["⬆️ Update DRP"] if BISA_EDIT else [])
+                 "Realisasi = data tracking dengan Tahun yang sama. Upload DRP terbaru di tab **Update DRP**.")
+    nama_tab = ["Ringkasan", "Per lokasi", "Data DRP"] + (["Update DRP"] if BISA_EDIT else [])
     tabs = st.tabs(nama_tab)
     if BISA_EDIT:
         with tabs[3]:
@@ -1348,7 +1409,7 @@ def halaman_drp():
     if drp_th.empty:
         for t in tabs[:2]:
             with t:
-                st.info(f"DRP {tahun} belum ada. " + ("Upload di tab **⬆️ Update DRP**." if BISA_EDIT else
+                st.info(f"DRP {tahun} belum ada. " + ("Upload di tab **Update DRP**." if BISA_EDIT else
                                                       "Minta editor meng-upload DRP."))
         return
 
@@ -1389,7 +1450,7 @@ def halaman_drp():
                  ("Pagu DRP", f"Rp {fmt_angka(nm['Pagu DRP (Rp)'] or 0)}", "#115E59", "total pagu anggaran"),
                  ("Terkontrak", nm["Terkontrak"], "#16A34A", "pengadaan"),
                  ("Masih proses", nm["Proses"], "#2563EB", "pengadaan")])
-        with st.expander("ℹ️ Cara hitung"):
+        with st.expander("Cara hitung"):
             st.markdown(f"""
 - **Volume DRP** = total volume paket Molekul + Beyond kWh di DRP {tahun} (versi terakhir yang di-upload).
 - **Terkontrak** = Volume Kontrak dari data tracking Tahun {tahun} yang statusnya *Terkontrak*.
@@ -1419,9 +1480,9 @@ def _data_drp(tahun, drp_th):
         tampil[k] = tampil[k].where(tampil[k].notna(), "")
     tampil = tampil.rename(columns=D.LABEL_DRP)
     c = st.columns([1, 1, 3])
-    c[0].download_button(f"⬇️ Download DRP {tahun}", D.buat_excel(drp_th), file_name=f"DRP_{tahun}.xlsx",
+    c[0].download_button(f"Download DRP {tahun}", D.buat_excel(drp_th), file_name=f"DRP_{tahun}.xlsx",
                          use_container_width=True, disabled=drp_th.empty)
-    c[1].download_button("⬇️ Template DRP kosong", D.buat_excel(drp_th.iloc[0:0]), file_name="Template_DRP.xlsx",
+    c[1].download_button("Template DRP kosong", D.buat_excel(drp_th.iloc[0:0]), file_name="Template_DRP.xlsx",
                          use_container_width=True)
     cfg = {"Volume (MT)": st.column_config.NumberColumn(format="localized"),
            "Pagu Anggaran (Rp)": st.column_config.NumberColumn(format="localized"),
@@ -1429,7 +1490,7 @@ def _data_drp(tahun, drp_th):
     if not BISA_EDIT:
         st.dataframe(tampil, hide_index=True, use_container_width=True, height=560, column_config=cfg)
         return
-    c[2].caption("Bisa diedit langsung di tabel (tambah/hapus baris juga bisa), lalu tekan 💾 Simpan DRP.")
+    c[2].caption("Bisa diedit langsung di tabel (tambah/hapus baris juga bisa), lalu tekan Simpan DRP.")
     cfg |= {"Kategori": st.column_config.SelectboxColumn(options=["Molekul", "Beyond kWh", "Non Molekul"]),
             "Metode Pengadaan": st.column_config.SelectboxColumn(options=K.METODE)}
     kunci = f"drp_ed_{tahun}_{versi_data()}"
@@ -1437,13 +1498,13 @@ def _data_drp(tahun, drp_th):
                            num_rows="dynamic", column_config=cfg)
     if not hasil.reset_index(drop=True).astype(str).equals(tampil.astype(str)):
         st.info("Ada perubahan DRP yang belum disimpan.")
-        if st.button("💾 Simpan DRP", type="primary", key="simpan_drp"):
+        if st.button("Simpan DRP", type="primary", key="simpan_drp"):
             balik = {lab: k for k, lab in D.KOLOM_DRP}
             baris = [D.rapikan({balik[k]: v for k, v in r.items()}) for r in hasil.to_dict("records")]
             baris = [r for r in baris if r.get("lokasi") or r.get("jenis") or r.get("volume")]
             db.ganti_drp(ENGINE, tahun, baris, NAMA, "Tabel DRP")
             data_berubah()
-            st.toast("DRP tersimpan ✅")
+            st.toast("DRP tersimpan")
             st.rerun()
 
 
@@ -1482,23 +1543,31 @@ DRP lama **untuk tahun itu** akan **diganti** dengan yang baru; tahun lain tidak
     with st.expander("Lihat semua paket yang terbaca"):
         st.dataframe(baru[[k for k, _ in D.KOLOM_DRP]].rename(columns=D.LABEL_DRP), hide_index=True,
                      use_container_width=True)
-    if st.button(f"✅ Ganti DRP {th} dengan file ini", type="primary"):
+    if st.button(f"Ganti DRP {th} dengan file ini", type="primary"):
         for r in baris:
             r["tahun"] = th
         n = db.ganti_drp(ENGINE, th, baris, NAMA, f"Upload DRP: {f.name}")
         data_berubah()
-        st.success(f"DRP {th} diperbarui: {n} paket ✅")
+        st.success(f"DRP {th} diperbarui: {n} paket")
         st.rerun()
 
 
-{
-    "📊 Ringkasan": halaman_ringkasan,
-    "📋 Tracking": halaman_tracking,
-    "👥 Per PIC": halaman_pic,
-    "✏️ Tambah / Ubah": halaman_form,
-    "⏱️ Hari Terkontrak": halaman_hari,
-    "🎯 DRP vs Realisasi": halaman_drp,
-    "📤 Upload & Download": halaman_upload,
-    "⬇️ Download": halaman_download,
-    "🕘 Riwayat Update": halaman_riwayat,
-}[menu]()
+def halaman_data():
+    """Halaman Tracking: daftar data, tambah/ubah, dan upload/download dalam satu halaman."""
+    if BISA_EDIT:
+        opsi = ["Daftar Pengadaan", "Tambah / Ubah", "Upload & Download"]
+    else:
+        opsi = ["Daftar Pengadaan", "Download"]
+    bagian = st.segmented_control("Bagian", opsi, default=opsi[0], key="bagian_tracking",
+                                  label_visibility="collapsed") or opsi[0]
+    if bagian == "Tambah / Ubah":
+        halaman_form()
+    elif bagian == "Upload & Download":
+        halaman_upload()
+    elif bagian == "Download":
+        halaman_download()
+    else:
+        halaman_tracking()
+
+
+NAVIGASI.run()
