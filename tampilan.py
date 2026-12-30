@@ -1,15 +1,96 @@
-"""Tampilan: warna, banner judul, kartu angka, badge status.
+"""Tampilan: sidebar rail ikon, hero header, banner halaman, kartu angka, tab, dan tabel.
 
-Ganti warna di sini kalau mau tema lain.
+Gabungan sidebar collapsible (v23) dengan design tokens corporate PT PLN EPI.
+Ganti URL gambar/logo di bagian atas file ini (biarkan None untuk placeholder kosong).
 """
 import html
+import re
 
 import pandas as pd
 import streamlit as st
 
 import konfigurasi as K
 
-# Lambang warna untuk status (dipakai di tabel)
+# ---------------------------------------------------------------------------
+# Logo & latar (isi alamat file di folder static, atau biarkan None = blank)
+# ---------------------------------------------------------------------------
+LOGO_HERO_URL = None       # logo di hero header Ringkasan (None = kotak kosong dashed)
+BG_HERO_URL = None         # gambar latar hero Ringkasan (None = slot latar kosong navy)
+LOGO_BANNER_URL = None     # logo di banner halaman lain (None = kotak kosong dashed)
+
+# Token warna utama (selaras referensi PT PLN EPI — Monitoring Pasokan Bioenergi)
+PALET = {
+    "navy": "#134A6E",
+    "navy_tua": "#0D3550",
+    "navy_rail": "#0B3553",
+    "teal": "#0F6A58",
+    "emas": "#F5C518",
+    "biru_pln": "#1E90D6",
+    "merah_pln": "#E0302A",
+    "kanvas": "#F3F6F9",
+    "kartu": "#FFFFFF",
+    "header_tabel": "#EDF2F7",
+    "border": "#DCE5EC",
+    "teks": "#0F2F45",
+    "teks_redup": "#5B6B76",
+    "sukses": "#0E9F6E",
+    "peringatan": "#D97706",
+    "bahaya": "#DC2626",
+    "netral": "#64748B",
+}
+
+# Ikon garis SVG (gaya Lucide/Feather, tanpa emoji)
+_IKON_PATH = {
+    "chart": '<path d="M3 3v18h18"/><path d="M7 16v-4"/><path d="M12 16V8"/><path d="M17 16v-6"/>',
+    "clipboard": '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6"/><path d="M9 16h6"/>',
+    "users": '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+    "clock": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    "target": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+    "edit": '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+    "upload": '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+    "download": '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+    "history": '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>',
+    "search": '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+    "alert": '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+    "check_circle": '<circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/>',
+    "x_circle": '<circle cx="12" cy="12" r="9"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>',
+    "pause_circle": '<circle cx="12" cy="12" r="9"/><line x1="10" y1="15" x2="10" y2="9"/><line x1="14" y1="15" x2="14" y2="9"/>',
+    "layers": '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+    "file": '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="14" y2="17"/>',
+    "package": '<path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',
+    "activity": '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
+    "user_x": '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="17" y1="8" x2="22" y2="13"/><line x1="22" y1="8" x2="17" y2="13"/>',
+    "info": '<circle cx="12" cy="12" r="9"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
+    "arrow_right": '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>',
+    "image": '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
+}
+
+# Pemetaan otomatis label kartu -> ikon garis SVG
+_IKON_OTOMATIS = [
+    ("total pengadaan", "layers"),
+    ("volume", "package"),
+    ("proses rks", "file"),
+    ("proses pengadaan", "activity"),
+    ("terkontrak", "check_circle"),
+    ("hold", "pause_circle"),
+    ("gagal", "x_circle"),
+    ("belum ada pic", "user_x"),
+    ("perlu dicek", "alert"),
+    ("lewat due", "clock"),
+    ("pencapaian", "target"),
+    ("tender", "clock"),
+    ("penunjukan", "clock"),
+    ("pengadaan langsung", "clock"),
+    ("sisa", "alert"),
+    ("pagu", "file"),
+    ("paket", "package"),
+    ("catatan", "file"),
+    ("hari ini", "clock"),
+    ("orang", "users"),
+    ("update terakhir", "history"),
+]
+
+# Tanpa emoji: teks status bersih untuk tabel/dataframe native
 IKON_STATUS = {
     "Proses RKS": "",
     "Proses Pengadaan": "",
@@ -20,31 +101,108 @@ IKON_STATUS = {
     "Perlu Dicek": "",
 }
 
-# Gradasi banner per halaman
-GRADASI = {
-    "hijau": "linear-gradient(120deg,#0B5D45 0%,#13906A 55%,#3CC48A 100%)",
-    "biru": "linear-gradient(120deg,#1E3A8A 0%,#2563EB 55%,#38BDF8 100%)",
-    "ungu": "linear-gradient(120deg,#4C1D95 0%,#7C3AED 55%,#C084FC 100%)",
-    "oranye": "linear-gradient(120deg,#9A3412 0%,#EA580C 55%,#FBBF24 100%)",
-    "toska": "linear-gradient(120deg,#115E59 0%,#0D9488 55%,#5EEAD4 100%)",
-    "nila": "linear-gradient(120deg,#312E81 0%,#4338CA 50%,#EC4899 100%)",
-    "merah": "linear-gradient(120deg,#7F1D1D 0%,#DC2626 55%,#FB923C 100%)",
-    "emas": "linear-gradient(120deg,#78350F 0%,#B45309 50%,#FACC15 100%)",
+# Warna aksen (dipertahankan untuk kompatibilitas pemanggilan halaman)
+AKSEN = {
+    "hijau": "#0E9F6E",
+    "biru": "#1E90D6",
+    "ungu": "#6D28D9",
+    "oranye": "#D97706",
+    "toska": "#0F6A58",
+    "nila": "#134A6E",
+    "merah": "#DC2626",
+    "emas": "#F5C518",
 }
+
+GRADASI = {
+    "hijau": "linear-gradient(120deg,#0D3550 0%,#134A6E 60%,#1D5F8A 100%)",
+}
+
+_RE_EMOJI = re.compile(
+    r"^[\s\U0001F000-\U0001FAFF\U00002600-\U000027BF\U00002300-\U000023FF"
+    r"\U00002B00-\U00002BFF\U0000FE00-\U0000FE0F\U0000200D\U00002190-\U000021FF"
+    r"\U000025A0-\U000025FF\U00002900-\U0000297F]+"
+)
+
+
+def _bersih_emoji(teks: str) -> str:
+    if not isinstance(teks, str):
+        return str(teks)
+    return _RE_EMOJI.sub("", teks).strip()
+
+
+def ikon_svg(nama: str, warna: str = "currentColor", ukuran: int = 18, stroke: float = 1.9) -> str:
+    """Kembalikan SVG inline bersih bergaya outline (tanpa emoji)."""
+    path = _IKON_PATH.get(nama, _IKON_PATH["info"])
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{ukuran}" height="{ukuran}" '
+        f'viewBox="0 0 24 24" fill="none" stroke="{warna}" stroke-width="{stroke}" '
+        f'stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;display:block">{path}</svg>'
+    )
+
+
+def _pilih_ikon_kartu(label: str, ikon: str | None = None) -> str:
+    if ikon and ikon in _IKON_PATH:
+        return ikon
+    teks = (label or "").lower()
+    for kata, nama in _IKON_OTOMATIS:
+        if kata in teks:
+            return nama
+    return "chart"
+
+
+def _warna_ikon_dari_judul(judul_teks: str, ikon: str | None = None) -> str:
+    if ikon and ikon in _IKON_PATH:
+        return ikon
+    t = (judul_teks or "").lower()
+    if "ringkasan" in t:
+        return "chart"
+    if "tracking" in t:
+        return "clipboard"
+    if "pic" in t:
+        return "users"
+    if "hari terkontrak" in t:
+        return "clock"
+    if "drp" in t:
+        return "target"
+    if "tambah" in t or "ubah" in t:
+        return "edit"
+    if "upload" in t:
+        return "upload"
+    if "download" in t:
+        return "download"
+    if "riwayat" in t:
+        return "history"
+    return "layers"
+
 
 CSS = """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+:root {
+  --pln-navy: #134A6E;
+  --pln-navy-dark: #0D3550;
+  --pln-teal: #0F6A58;
+  --pln-gold: #F5C518;
+  --pln-blue: #1E90D6;
+  --pln-red: #E0302A;
+  --pln-bg: #F3F6F9;
+  --pln-surface: #FFFFFF;
+  --pln-surface-alt: #EDF2F7;
+  --pln-border: #DCE5EC;
+  --pln-text: #0F2F45;
+  --pln-muted: #5B6B76;
+  --pln-shadow-sm: 0 1px 3px rgba(15, 47, 69, .06);
+  --pln-shadow-md: 0 6px 18px rgba(15, 47, 69, .09);
+  --pln-radius: 12px;
+}
+
 html, body, [class*="css"], .stMarkdown, .stText, button, input, textarea, select {
   font-family: 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
 }
-/* latar halaman: hijau muda lembut */
-[data-testid="stAppViewContainer"] {
-  background: radial-gradient(circle at 100% 0%, #D9F2E6 0%, rgba(217,242,230,0) 40%),
-              radial-gradient(circle at 0% 100%, #E3ECFF 0%, rgba(227,236,255,0) 45%), #F2F7F5;
-}
+[data-testid="stAppViewContainer"] { background: var(--pln-bg); }
 [data-testid="stHeader"] { background: transparent; }
-.block-container { padding-top: 2.2rem; }
+.block-container { padding-top: 1.4rem; }
 
 /* sidebar: rail ikon (64px). Melebar jadi panel penuh saat kursor di atas sidebar. Tanpa tombol buka/tutup. */
 [data-testid="stSidebar"] { background: #F6F7F9; border-right: 1px solid #E2E6EC !important;
@@ -129,7 +287,7 @@ html, body, [class*="css"], .stMarkdown, .stText, button, input, textarea, selec
 /* tooltip tombol filter: navy transparan */
 [data-testid="stTooltipContent"], [role="tooltip"] { background: rgba(11,53,83,.9) !important; color: #FFFFFF !important; border-radius: 6px; }
 
-/* judul seksi */
+/* judul seksi sidebar */
 .seksi-side { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; font-weight: 600;
   color: #8A94A3 !important; margin: 12px 0 6px 4px; }
 
@@ -166,52 +324,353 @@ html, body, [class*="css"], .stMarkdown, .stText, button, input, textarea, selec
   border: 1px solid rgba(11,53,83,.2) !important; box-shadow: none !important; }
 [data-testid="stPopoverBody"] button p { color: #0B3553 !important; }
 
-/* banner judul */
-.banner { border-radius: 20px; padding: 26px 30px; color: #fff; margin-bottom: 18px;
-  box-shadow: 0 10px 30px rgba(15,60,45,.18); position: relative; overflow: hidden; }
-.banner::after { content: ""; position: absolute; right: -60px; top: -60px; width: 220px; height: 220px;
-  border-radius: 50%; background: rgba(255,255,255,.12); }
-.banner h1 { color: #fff !important; font-size: 2rem; font-weight: 800; margin: 0; padding: 0; }
-.banner p { margin: 6px 0 0; opacity: .92; font-size: 1rem; }
+/* ------------------------------------------------------------------------- */
+/* HERO HEADER RINGKASAN (selaras referensi PT PLN EPI + slot img blank)     */
+/* ------------------------------------------------------------------------- */
+.hero-ringkasan {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  margin-bottom: 20px;
+  padding: 22px 30px 26px;
+  color: #FFFFFF;
+  background-color: #0B3553;
+  box-shadow: 0 6px 22px rgba(11, 53, 83, .16);
+}
+.hero-overlay {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.hero-bg-blank {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(110deg, #07263D 0%, #0C3655 52%, #134A6E 100%);
+}
+.hero-bg-blank-box {
+  position: absolute;
+  right: 26px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 38%;
+  height: 78%;
+  border-radius: 10px;
+  border: 1.5px dashed rgba(255, 255, 255, .14);
+  background: rgba(255, 255, 255, .02);
+  pointer-events: none;
+  z-index: 1;
+}
+.hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.hero-brand {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+}
+.hero-logo-kosong, .hero-logo-img {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+.hero-logo-kosong {
+  background: rgba(255, 255, 255, .08);
+  border: 1.5px dashed rgba(255, 255, 255, .48);
+}
+.hero-logo-img {
+  object-fit: contain;
+  background: rgba(255, 255, 255, .10);
+}
+.hero-org { font-size: 15px; font-weight: 700; color: #FFFFFF; line-height: 1.25; }
+.hero-suborg { font-size: 13px; color: #C7DCEB; line-height: 1.3; margin-top: 1px; }
+.hero-tanggal { font-size: 13px; color: #DCEAF3; font-weight: 500; white-space: nowrap; }
+.hero-bottom {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+.hero-title-wrap { min-width: 0; flex: 1 1 360px; }
+.hero-title {
+  font-size: clamp(24px, 2.5vw, 34px);
+  font-weight: 800;
+  color: #FFFFFF;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+.hero-desc {
+  font-size: 14px;
+  color: #C7DCEB;
+  line-height: 1.48;
+  margin-top: 8px;
+  max-width: 580px;
+}
+.hero-stats {
+  display: flex;
+  align-items: flex-end;
+  gap: 22px;
+  flex-shrink: 0;
+}
+.hero-stat { display: flex; flex-direction: column; gap: 3px; }
+.hero-stat-lab { font-size: 12px; font-weight: 500; color: #C7DCEB; white-space: nowrap; }
+.hero-stat-val {
+  font-size: 20px;
+  font-weight: 800;
+  color: #FFFFFF;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.hero-stat-div {
+  width: 1px;
+  height: 38px;
+  background: rgba(255, 255, 255, .24);
+  flex-shrink: 0;
+}
 
-/* kartu angka */
-.kpi-grid { display: flex; flex-wrap: wrap; gap: 14px; margin: 4px 0 18px; }
-.kpi { flex: 1 1 150px; min-width: 0; border-radius: 16px; padding: 16px 18px; color: #fff; box-shadow: 0 6px 18px rgba(0,0,0,.10); }
-.kpi .lab { font-size: .82rem; letter-spacing: .04em; text-transform: uppercase; opacity: .9; font-weight: 600; }
-.kpi .val { font-size: clamp(1.3rem, 1.9vw, 2rem); white-space: nowrap; font-weight: 800; line-height: 1.15; margin-top: 4px; font-variant-numeric: tabular-nums; }
-.kpi .sub { font-size: .8rem; opacity: .85; }
+/* garis atas pengelompokan KPI (selaras "Berjalan" / "Dalam kajian") */
+.seksi-garis {
+  border-top: 2.5px solid var(--sg, #0E9F6E);
+  padding-top: 7px;
+  margin: 14px 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--pln-text);
+  letter-spacing: .01em;
+}
 
-/* kartu yang bisa diklik (st.container key "kk_...") */
-[class*="st-key-kk_"] { position: relative; gap: 0; margin-bottom: 8px; }
-[class*="st-key-kk_"] .kpi { min-height: 132px; margin-bottom: 4px; transition: transform .15s ease, box-shadow .15s ease; }
-[class*="st-key-kk_"] .kpi .klik { font-size: .72rem; margin-top: 6px; background: rgba(255,255,255,.22);
-  display: inline-block; padding: 2px 9px; border-radius: 999px; font-weight: 600; }
-[class*="st-key-kk_"]:hover .kpi { transform: translateY(-3px); box-shadow: 0 12px 26px rgba(0,0,0,.18); }
+/* banner judul halaman lain (kompak + blank logo placeholder + strip 3 warna) */
+.banner-x {
+  background: linear-gradient(120deg, #0D3550 0%, #134A6E 62%, #1C5D85 100%);
+  color: #FFFFFF;
+  border-radius: 14px;
+  overflow: hidden;
+  margin-bottom: 18px;
+  box-shadow: 0 4px 16px rgba(13, 53, 80, .14);
+}
+.banner-x-body {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 24px;
+}
+.bx-logo-kosong, .bx-logo-img {
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+.bx-logo-kosong {
+  background: rgba(255, 255, 255, .07);
+  border: 1.5px dashed rgba(255, 255, 255, .45);
+}
+.bx-logo-img {
+  object-fit: contain;
+  background: rgba(255, 255, 255, .08);
+}
+.bx-teks { min-width: 0; flex: 1; }
+.bx-eyebrow {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: #C7DCEB;
+  margin-bottom: 2px;
+}
+.bx-judul { font-size: 23px; font-weight: 800; line-height: 1.2; color: #FFFFFF; }
+.bx-ket { font-size: 13.5px; color: #DCEAF3; margin-top: 4px; line-height: 1.4; }
+.bx-ikon-chip {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .11);
+  border: 1px solid rgba(255, 255, 255, .20);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.bx-strip { display: flex; height: 4px; width: 100%; }
+.bx-strip span { flex: 1; }
+.bx-strip span:nth-child(1) { background: #F5C518; }
+.bx-strip span:nth-child(2) { background: #1E90D6; }
+.bx-strip span:nth-child(3) { background: #E0302A; }
+
+/* kartu angka (putih bersih, hairline border, ikon garis SVG) */
+.kpi-grid { display: flex; flex-wrap: wrap; gap: 12px; margin: 4px 0 18px; }
+.kpi {
+  flex: 1 1 170px;
+  min-width: 0;
+  background: var(--pln-surface);
+  border: 1px solid var(--pln-border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  color: var(--pln-text);
+  box-shadow: var(--pln-shadow-sm);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+}
+.kpi-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.kpi .lab {
+  font-size: 12px;
+  letter-spacing: .02em;
+  color: var(--pln-muted);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.kpi-ikon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--kpi-bg, #EDF2F7);
+  border: 1px solid var(--kpi-bd, #DCE5EC);
+}
+.kpi .val {
+  font-size: clamp(1.3rem, 1.8vw, 1.85rem);
+  white-space: nowrap;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--kpi-c, #0F3A56);
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+}
+.kpi .sub { font-size: 12px; color: var(--pln-muted); line-height: 1.35; }
+
+/* kartu KPI yang bisa diklik (container key "kk_...") */
+[class*="st-key-kk_"] { position: relative; gap: 0; margin-bottom: 10px; }
+[class*="st-key-kk_"] .kpi {
+  min-height: 132px;
+  margin-bottom: 2px;
+  transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+}
+[class*="st-key-kk_"] .kpi .klik {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pln-navy);
+  background: var(--pln-surface-alt);
+  border: 1px solid var(--pln-border);
+  padding: 2px 9px;
+  border-radius: 999px;
+  margin-top: 4px;
+}
+[class*="st-key-kk_"]:hover .kpi {
+  transform: translateY(-2px);
+  border-color: #9BB6C9;
+  box-shadow: var(--pln-shadow-md);
+}
+[class*="st-key-kk_"]:hover .kpi .klik {
+  background: #E4EEF5;
+  border-color: #BDD2E2;
+}
 [class*="st-key-kk_"] div[data-testid="stElementContainer"]:has(.stButton) {
-  position: absolute; inset: 0; z-index: 2; margin: 0; }
+  position: absolute; inset: 0; z-index: 2; margin: 0;
+}
 [class*="st-key-kk_"] .stButton, [class*="st-key-kk_"] .stButton button {
-  width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  width: 100%; height: 100%; opacity: 0; cursor: pointer;
+}
 
 /* judul bagian */
-.judul-seksi { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.2rem;
-  color: #10352A; margin: 22px 0 10px; }
-.judul-seksi span.pil { width: 10px; height: 26px; border-radius: 6px; background: var(--w, #13906A); }
+.judul-seksi {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 800;
+  font-size: 1.08rem;
+  color: var(--pln-text);
+  margin: 22px 0 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--pln-border);
+}
+.judul-seksi span.pil {
+  width: 4px;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--w, #134A6E);
+  flex-shrink: 0;
+}
 
 /* kotak tabel & grafik */
 [data-testid="stDataFrame"], [data-testid="stVegaLiteChart"], [data-testid="stArrowVegaLiteChart"] {
-  background: #fff; border-radius: 14px; padding: 6px; box-shadow: 0 4px 16px rgba(16,53,42,.08);
+  background: var(--pln-surface);
+  border: 1px solid var(--pln-border);
+  border-radius: 12px;
+  padding: 8px;
+  box-shadow: var(--pln-shadow-sm);
 }
-/* tab */
-button[data-baseweb="tab"] { border-radius: 999px; padding: 6px 14px; margin-right: 4px;
-  background: #fff; border: 1px solid #CFE3DA; }
-button[data-baseweb="tab"][aria-selected="true"] { background: #13906A; border-color: #13906A; }
-button[data-baseweb="tab"][aria-selected="true"] p { color: #fff !important; }
-[data-baseweb="tab-highlight"], [data-baseweb="tab-border"] { display: none; }
 
-/* form: kelompok berwarna */
-.kotak-form { border-left: 6px solid var(--w); background: #fff; border-radius: 12px; padding: 4px 14px; margin: 18px 0 8px;
-  font-weight: 800; color: var(--w); font-size: 1.1rem; }
-[data-testid="stMetric"] { background: #fff; border-radius: 14px; padding: 12px 16px; box-shadow: 0 4px 14px rgba(16,53,42,.08); }
+/* tab underline (sesuai referensi Ringkasan | Tren Pasokan | Mutu GCV) */
+[data-baseweb="tab-list"] {
+  gap: 6px;
+  border-bottom: 1px solid var(--pln-border) !important;
+  background: transparent;
+}
+button[data-baseweb="tab"] {
+  border-radius: 0 !important;
+  padding: 8px 14px 10px !important;
+  margin-right: 4px !important;
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 3px solid transparent !important;
+}
+button[data-baseweb="tab"] p {
+  color: var(--pln-muted) !important;
+  font-weight: 600 !important;
+  font-size: 14px !important;
+}
+button[data-baseweb="tab"]:hover p {
+  color: var(--pln-text) !important;
+}
+button[data-baseweb="tab"][aria-selected="true"] {
+  background: transparent !important;
+  border-bottom: 3px solid var(--pln-gold) !important;
+}
+button[data-baseweb="tab"][aria-selected="true"] p {
+  color: var(--pln-navy) !important;
+  font-weight: 700 !important;
+}
+[data-baseweb="tab-highlight"], [data-baseweb="tab-border"] { display: none !important; }
+
+/* form: kelompok rapi */
+.kotak-form {
+  background: var(--pln-surface);
+  border: 1px solid var(--pln-border);
+  border-left: 4px solid var(--pln-navy);
+  border-radius: 10px;
+  padding: 7px 14px;
+  margin: 18px 0 8px;
+  font-weight: 700;
+  color: var(--pln-navy);
+  font-size: 1rem;
+  box-shadow: var(--pln-shadow-sm);
+}
+[data-testid="stMetric"] {
+  background: var(--pln-surface);
+  border: 1px solid var(--pln-border);
+  border-radius: 12px;
+  padding: 12px 16px;
+  box-shadow: var(--pln-shadow-sm);
+}
 
 /* login */
 .login-kartu { max-width: 480px; }
@@ -223,20 +682,123 @@ def pasang_gaya():
     st.markdown(CSS, unsafe_allow_html=True)
 
 
-def banner(judul: str, keterangan: str = "", warna: str = "hijau"):
+def banner_hero(
+    judul: str,
+    keterangan: str = "",
+    tanggal_teks: str = "",
+    stat_kiri: tuple[str, str] | None = None,
+    stat_kanan: tuple[str, str] | None = None,
+    suborg: str = "Tracking Pengadaan Biomassa",
+):
+    """Hero header halaman Ringkasan bergaya referensi dengan blank logo & blank bg image."""
+    logo = (
+        f'<img class="hero-logo-img" src="{LOGO_HERO_URL}" alt="Logo">'
+        if LOGO_HERO_URL
+        else '<div class="hero-logo-kosong" title="Placeholder logo"></div>'
+    )
+    if BG_HERO_URL:
+        bg_layer = (
+            f'<div class="hero-bg-blank" style="background:linear-gradient(95deg,'
+            f'rgba(7,38,61,.92) 0%,rgba(12,54,85,.78) 55%,rgba(19,74,110,.62) 100%),'
+            f'url(\'{BG_HERO_URL}\') center/cover no-repeat;"></div>'
+        )
+    else:
+        bg_layer = '<div class="hero-bg-blank"></div><div class="hero-bg-blank-box" title="Placeholder gambar latar"></div>'
+
+    stats_html = ""
+    if stat_kiri or stat_kanan:
+        bagian = []
+        if stat_kiri:
+            bagian.append(
+                f'<div class="hero-stat">'
+                f'<div class="hero-stat-lab">{html.escape(str(stat_kiri[0]))}</div>'
+                f'<div class="hero-stat-val">{html.escape(str(stat_kiri[1]))}</div>'
+                f'</div>'
+            )
+        if stat_kiri and stat_kanan:
+            bagian.append('<div class="hero-stat-div"></div>')
+        if stat_kanan:
+            bagian.append(
+                f'<div class="hero-stat">'
+                f'<div class="hero-stat-lab">{html.escape(str(stat_kanan[0]))}</div>'
+                f'<div class="hero-stat-val">{html.escape(str(stat_kanan[1]))}</div>'
+                f'</div>'
+            )
+        stats_html = f'<div class="hero-stats">{"".join(bagian)}</div>'
+
+    tgl_html = f'<div class="hero-tanggal">{html.escape(tanggal_teks)}</div>' if tanggal_teks else ""
+    desc_html = f'<div class="hero-desc">{html.escape(keterangan)}</div>' if keterangan else ""
     st.markdown(
-        f'<div class="banner" style="background:{GRADASI.get(warna, GRADASI["hijau"])}">'
-        f'<h1>{html.escape(judul)}</h1><p>{keterangan}</p></div>',
+        f'<div class="hero-ringkasan">'
+        f'{bg_layer}'
+        f'<div class="hero-overlay">'
+        f'<div class="hero-top">'
+        f'<div class="hero-brand">{logo}'
+        f'<div><div class="hero-org">PT PLN Energi Primer Indonesia</div>'
+        f'<div class="hero-suborg">{html.escape(suborg)}</div></div></div>'
+        f'{tgl_html}</div>'
+        f'<div class="hero-bottom">'
+        f'<div class="hero-title-wrap"><h1 class="hero-title">{html.escape(_bersih_emoji(judul))}</h1>{desc_html}</div>'
+        f'{stats_html}</div>'
+        f'</div></div>',
+        unsafe_allow_html=True,
+    )
+
+
+def seksi_garis(teks: str, warna: str = "#0E9F6E"):
+    """Label pengelompokan KPI dengan garis atas tipis berwarna (selaras referensi)."""
+    st.markdown(
+        f'<div class="seksi-garis" style="--sg:{warna}">{html.escape(_bersih_emoji(teks))}</div>',
+        unsafe_allow_html=True,
+    )
+
+
+def banner(judul: str, keterangan: str = "", warna: str = "hijau", ikon: str | None = None):
+    """Banner judul halaman lain bergaya header PT PLN EPI dengan blank logo dan strip 3 warna."""
+    judul_bersih = _bersih_emoji(judul)
+    nama_ikon = _warna_ikon_dari_judul(judul_bersih, ikon)
+    if LOGO_BANNER_URL:
+        logo = f'<img class="bx-logo-img" src="{LOGO_BANNER_URL}" alt="Logo">'
+    else:
+        logo = '<div class="bx-logo-kosong" title="Placeholder logo"></div>'
+    chip = f'<div class="bx-ikon-chip">{ikon_svg(nama_ikon, "#FFFFFF", 20, 1.9)}</div>'
+    ket_html = f'<div class="bx-ket">{keterangan}</div>' if keterangan else ""
+    st.markdown(
+        f'<div class="banner-x">'
+        f'<div class="banner-x-body">{logo}'
+        f'<div class="bx-teks">'
+        f'<div class="bx-eyebrow">PT PLN Energi Primer Indonesia</div>'
+        f'<div class="bx-judul">{html.escape(judul_bersih)}</div>'
+        f'{ket_html}</div>{chip}</div>'
+        f'<div class="bx-strip"><span></span><span></span><span></span></div>'
+        f'</div>',
         unsafe_allow_html=True)
 
 
+def _markup_kpi(lab: str, val, w: str, sub: str, ikon: str | None = None, klik: bool = False) -> str:
+    nama_ikon = _pilih_ikon_kartu(lab, ikon)
+    bg_ikon = _tint(w, 0.10)
+    bd_ikon = _tint(w, 0.24)
+    klik_html = (
+        f'<div class="klik">{ikon_svg("search", "#134A6E", 12, 2.2)}<span>Lihat rincian</span></div>'
+        if klik else ""
+    )
+    return (
+        f'<div class="kpi" style="--kpi-c:{w};--kpi-bg:{bg_ikon};--kpi-bd:{bd_ikon}">'
+        f'<div class="kpi-top">'
+        f'<div class="lab">{html.escape(lab)}</div>'
+        f'<div class="kpi-ikon">{ikon_svg(nama_ikon, w, 17, 1.9)}</div>'
+        f'</div>'
+        f'<div class="val">{html.escape(str(val))}</div>'
+        f'<div class="sub">{html.escape(sub or "")}</div>'
+        f'{klik_html}'
+        f'</div>'
+    )
+
+
 def kartu(daftar):
-    """daftar = [(label, nilai, warna_hex, keterangan_kecil), ...]"""
-    isi = "".join(
-        f'<div class="kpi" style="background:linear-gradient(135deg,{w} 0%,{_terang(w)} 100%)">'
-        f'<div class="lab">{html.escape(lab)}</div><div class="val">{html.escape(str(val))}</div>'
-        f'<div class="sub">{html.escape(sub or "")}</div></div>'
-        for lab, val, w, sub in daftar)
+    """daftar = [(label, nilai, warna_hex, keterangan_kecil[, nama_ikon]), ...]"""
+    isi = "".join(_markup_kpi(*item) for item in daftar)
     st.markdown(f'<div class="kpi-grid">{isi}</div>', unsafe_allow_html=True)
 
 
@@ -244,25 +806,41 @@ def kartu_klik(daftar, kunci: str):
     """Seperti kartu(), tapi tiap kartu bisa diklik. Mengembalikan index kartu yang diklik (atau None)."""
     diklik = None
     kolom = st.columns(len(daftar), gap="small")
-    for i, ((lab, val, w, sub), kol) in enumerate(zip(daftar, kolom)):
+    for i, (item, kol) in enumerate(zip(daftar, kolom)):
+        lab = item[0]
         with kol, st.container(key=f"kk_{kunci}_{i}"):
-            st.markdown(
-                f'<div class="kpi" style="background:linear-gradient(135deg,{w} 0%,{_terang(w)} 100%)">'
-                f'<div class="lab">{html.escape(lab)}</div><div class="val">{html.escape(str(val))}</div>'
-                f'<div class="sub">{html.escape(sub or "")}</div><div class="klik">klik untuk rincian</div></div>',
-                unsafe_allow_html=True)
+            st.markdown(_markup_kpi(*item, klik=True), unsafe_allow_html=True)
             if st.button(f"Rincian {lab}", key=f"kkb_{kunci}_{i}", use_container_width=True):
                 diklik = i
     return diklik
 
 
-def judul(teks: str, warna: str = "#13906A"):
-    st.markdown(f'<div class="judul-seksi" style="--w:{warna}"><span class="pil"></span>{html.escape(teks)}</div>',
-                unsafe_allow_html=True)
+def judul(teks: str, warna: str = "#134A6E"):
+    teks_bersih = _bersih_emoji(teks)
+    st.markdown(
+        f'<div class="judul-seksi" style="--w:{warna}"><span class="pil"></span>{html.escape(teks_bersih)}</div>',
+        unsafe_allow_html=True)
 
 
-def kotak_form(teks: str, warna: str):
-    st.markdown(f'<div class="kotak-form" style="--w:{warna}">{html.escape(teks)}</div>', unsafe_allow_html=True)
+def kotak_form(teks: str, warna: str = "#134A6E"):
+    teks_bersih = _bersih_emoji(teks)
+    st.markdown(f'<div class="kotak-form">{html.escape(teks_bersih)}</div>', unsafe_allow_html=True)
+
+
+def badge_status(s: str) -> str:
+    """Kembalikan HTML badge status bersih (titik warna + teks, tanpa emoji)."""
+    if not isinstance(s, str) or not s:
+        return ""
+    w = K.STATUS_WARNA.get(s, PALET["netral"])
+    bg = _tint(w, 0.12)
+    bd = _tint(w, 0.28)
+    return (
+        f'<span style="display:inline-flex;align-items:center;gap:6px;padding:2px 9px;'
+        f'border-radius:999px;font-size:12px;font-weight:600;color:{w};'
+        f'background:{bg};border:1px solid {bd}">'
+        f'<span style="width:7px;height:7px;border-radius:50%;background:{w}"></span>'
+        f'{html.escape(s)}</span>'
+    )
 
 
 def _terang(hexw: str, f=0.35):
@@ -279,104 +857,22 @@ def _tint(hexw: str, alpha=0.18):
 
 
 def label_status(s):
-    return f"{IKON_STATUS.get(s, '')} {s}".strip() if isinstance(s, str) and s else s
+    return s.strip() if isinstance(s, str) and s else s
 
 
 def warnai_status(df: pd.DataFrame):
-    """Styler: kolom bernama status diberi warna lembut; kolom 'Status' berisi teks diwarnai per baris."""
+    """Styler: kolom bernama status diberi warna lembut; kolom 'Total' memakai tone netral corporate."""
     def warna_kolom(col):
         w = K.STATUS_WARNA.get(col.name)
         if not w:
             return [""] * len(col)
-        return [f"background-color:{_tint(w, 0.22)};color:#10261E;font-weight:600" if (pd.notna(v) and v != 0) else ""
+        return [f"background-color:{_tint(w, 0.14)};color:#0F2F45;font-weight:600" if (pd.notna(v) and v != 0) else ""
                 for v in col]
 
     sty = df.style.apply(warna_kolom, axis=0)
     if "Total" in df.columns:
-        sty = sty.apply(lambda c: ["background-color:#E6F4EE;font-weight:800"] * len(c), subset=["Total"])
+        sty = sty.apply(lambda c: ["background-color:#EDF2F7;color:#0F3A56;font-weight:700"] * len(c), subset=["Total"])
     angka = [c for c in df.columns if pd.api.types.is_numeric_dtype(df[c])]
     return sty.format(lambda v: f"{v:,.0f}".replace(",", ".") if pd.notna(v) and float(v).is_integer()
                       else (f"{v:,.1f}".replace(",", "X").replace(".", ",").replace("X", ".") if pd.notna(v) else "-"),
                       subset=angka)
-
-
-# ---------------------------------------------------------------------------
-# Halaman LOGIN
-# ---------------------------------------------------------------------------
-# Gambar latar. None = pakai placeholder gradien. Lihat tutorial untuk memasang gambar.
-BG_LOGIN_URL = None
-
-CSS_LOGIN = """
-<style>
-[data-testid="stHeader"], [data-testid="stToolbar"] { display: none !important; }
-[data-testid="stAppViewContainer"] {
-  background: __LATAR__ !important;
-}
-[data-testid="stAppViewContainer"]::before {
-  content: ""; position: fixed; inset: 0; background: rgba(8, 28, 40, .45); pointer-events: none;
-}
-.block-container { padding-top: 7vh !important; position: relative; z-index: 1; }
-
-/* kartu login */
-[class*="st-key-login_card"] {
-  background: #FFFFFF; border-radius: 18px; overflow: hidden; max-width: 480px; margin: 0 auto;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, .35); gap: 0 !important;
-}
-[class*="st-key-login_isi"] { padding: 22px 30px 14px; gap: .6rem; }
-[class*="st-key-login_isi"] .stMarkdown p { margin: 0; }
-
-/* kepala (biru tua + logo + garis tiga warna) */
-.lg-head { background: #134A6E; padding: 20px 26px; display: flex; align-items: center; gap: 14px; }
-.lg-logo { width: 52px; height: 52px; border-radius: 8px; background: #F5C518;
-  display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.lg-judul1 { color: #FFFFFF; font-weight: 800; font-size: 1.05rem; line-height: 1.2; }
-.lg-judul2 { color: #D6E6F2; font-size: .9rem; margin-top: 2px; }
-.lg-strip { display: flex; height: 4px; }
-.lg-strip span { flex: 1; }
-.lg-strip span:nth-child(1) { background: #F5C518; }
-.lg-strip span:nth-child(2) { background: #1E90D6; }
-.lg-strip span:nth-child(3) { background: #E0302A; }
-
-/* judul di dalam kartu */
-.lg-eyebrow { color: #8A6A12; font-size: .78rem; letter-spacing: .14em; font-weight: 700; }
-.lg-h { color: #134A6E; font-size: 1.7rem; font-weight: 800; line-height: 1.2; margin-top: 4px; }
-.lg-desc { color: #4B5B66; font-size: .95rem; margin-top: 4px; }
-
-/* form */
-[class*="st-key-login_isi"] [data-baseweb="input"] { border-radius: 10px; background: #EEF4FB; }
-[class*="st-key-login_isi"] button[kind^="primary"] {
-  background: #134A6E; border: none; border-radius: 12px; font-weight: 700; padding: .6rem 1rem;
-}
-[class*="st-key-login_isi"] button[kind^="primary"]:hover { background: #0E3A57; }
-
-/* kaki */
-.lg-foot { background: #F4F6F8; border-top: 1px solid #E3E8EC; padding: 12px 26px;
-  color: #5B6B76; font-size: .85rem; display: flex; gap: 8px; align-items: center; }
-</style>
-"""
-
-SVG_PETIR = ('<svg width="30" height="30" viewBox="0 0 24 24">'
-             '<path d="M13 2 4 14h6l-1 8 9-12h-6z" fill="#E0302A" stroke="#1E90D6" stroke-width="1"/></svg>')
-
-
-def pasang_gaya_login():
-    latar = (f"url('{BG_LOGIN_URL}') center / cover no-repeat" if BG_LOGIN_URL
-             else "linear-gradient(160deg, #1F3B4D 0%, #3E5563 50%, #6B6E5E 100%)")
-    st.markdown(CSS_LOGIN.replace("__LATAR__", latar), unsafe_allow_html=True)
-
-
-def kepala_login():
-    return ('<div class="lg-head"><div class="lg-logo">' + SVG_PETIR + '</div>'
-            '<div><div class="lg-judul1">PT PLN Energi Primer Indonesia</div>'
-            '<div class="lg-judul2">Monitoring Pasokan Bioenergi</div></div></div>'
-            '<div class="lg-strip"><span></span><span></span><span></span></div>')
-
-
-def judul_login():
-    return ('<div class="lg-eyebrow">BIOENERGI MONITORING · 2026</div>'
-            '<div class="lg-h">Masuk ke dashboard</div>'
-            '<div class="lg-desc">Masukkan password akses untuk melanjutkan.</div>')
-
-
-def kaki_login():
-    return '<div class="lg-foot">🛡️ Akses internal PT PLN EPI</div>'

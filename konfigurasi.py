@@ -149,13 +149,13 @@ STATUS_URUT = [
     "Perlu Dicek",
 ]
 STATUS_WARNA = {
-    "Proses RKS": "#8B5CF6",
-    "Proses Pengadaan": "#3B82F6",
-    "Terkontrak": "#16A34A",
+    "Proses RKS": "#6D28D9",
+    "Proses Pengadaan": "#134A6E",
+    "Terkontrak": "#0E9F6E",
     "Gagal": "#DC2626",
-    "Hold": "#F59E0B",
-    "Batal": "#6B7280",
-    "Perlu Dicek": "#EC4899",
+    "Hold": "#D97706",
+    "Batal": "#64748B",
+    "Perlu Dicek": "#BE185D",
 }
 
 # Tab tampilan (mirip sheet di Excel tracking)

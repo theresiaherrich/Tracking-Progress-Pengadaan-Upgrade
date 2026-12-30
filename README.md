@@ -8,7 +8,16 @@ Bisa dibuka dari banyak laptop sekaligus (pakai password), data tersimpan di dat
 
 | File | Gunanya |
 |---|---|
-| `app.py` | Tampilan website (menu Ringkasan, Tracking, Per PIC, Hari Terkontrak, DRP vs Realisasi, Tambah/Ubah, Upload & Download, Riwayat) |
+| `app.py` | Titik masuk website (login, sidebar, filter, dan navigasi antar halaman) |
+| `bersama.py` | Fungsi & konstanta bersama (konteks aplikasi, secrets/login, cache database, filter data, helper format) |
+| `halaman/ringkasan.py` | Halaman Ringkasan & pop-up rincian kartu |
+| `halaman/tracking.py` | Halaman Tracking (tabel yang bisa diedit & navigasi ke form / upload-download) |
+| `halaman/form_pengadaan.py` | Bagian Tambah / Ubah satu data pengadaan (form) |
+| `halaman/upload_download.py` | Bagian Upload & Download Excel |
+| `halaman/pic.py` | Halaman Per PIC |
+| `halaman/hari_terkontrak.py` | Halaman Hari Terkontrak & % pencapaian per semester |
+| `halaman/drp_realisasi.py` | Halaman DRP vs Realisasi (ringkasan, per lokasi, edit & upload DRP) |
+| `halaman/riwayat.py` | Halaman Riwayat Update |
 | `konfigurasi.py` | Daftar kolom, pilihan dropdown (PIC, metode, genco), tahapan pengadaan & target hari. **Ubah di sini kalau ada PIC baru.** |
 | `db.py` | Simpan/baca data ke database |
 | `sumber_excel.py` | Membaca Excel Monitoring RKS, Rencana Pengadaan, Rekap Kontrak, dan file hasil download |
@@ -47,8 +56,9 @@ Tabel tidak perlu dibuat manual — website akan membuatnya otomatis saat pertam
 ## Langkah 2 — Upload kode ke GitHub
 
 1. Buka GitHub → **New repository** → nama `Tracking-Pengadaan-Biomassa` → pilih **Private** → **Create repository**.
-2. Klik **uploading an existing file** → tarik (drag) semua file dari folder ini:
-   `app.py`, `db.py`, `ekspor.py`, `konfigurasi.py`, `olah.py`, `sumber_excel.py`, `tampilan.py`,
+2. Klik **uploading an existing file** → tarik (drag) semua file dan folder dari zip ini:
+   `app.py`, `bersama.py`, folder `halaman/`, `db.py`, `drp.py`, `ekspor.py`, `kinerja.py`,
+   `konfigurasi.py`, `olah.py`, `sumber_excel.py`, `tampilan.py`,
    `requirements.txt`, `README.md`, `.gitignore` → **Commit changes**.
 3. File tema: klik **Add file → Create new file**, ketik nama `.streamlit/config.toml`
    (garis miring otomatis membuat folder), lalu salin isi file `config.toml` dari folder `.streamlit` di zip → **Commit changes**.
