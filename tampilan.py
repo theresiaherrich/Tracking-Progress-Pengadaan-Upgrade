@@ -17,6 +17,9 @@ import konfigurasi as K
 LOGO_HERO_URL = None       # logo di hero header Ringkasan (None = kotak kosong dashed)
 BG_HERO_URL = None         # gambar latar hero Ringkasan (None = slot latar kosong navy)
 LOGO_BANNER_URL = None     # logo di banner halaman lain (None = kotak kosong dashed)
+BG_BANNER_URL = None       # gambar latar header halaman lain (None = latar navy kosong)
+BG_LOGIN_URL = None        # gambar latar halaman login (None = latar navy kosong)
+LOGO_LOGIN_URL = None      # logo di kartu login (None = kotak kosong dashed)
 
 # Token warna utama (selaras referensi PT PLN EPI — Monitoring Pasokan Bioenergi)
 PALET = {
@@ -62,6 +65,7 @@ _IKON_PATH = {
     "user_x": '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="17" y1="8" x2="22" y2="13"/><line x1="22" y1="8" x2="17" y2="13"/>',
     "info": '<circle cx="12" cy="12" r="9"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
     "arrow_right": '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>',
+    "shield": '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
     "image": '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
 }
 
@@ -154,7 +158,7 @@ def _warna_ikon_dari_judul(judul_teks: str, ikon: str | None = None) -> str:
     if ikon and ikon in _IKON_PATH:
         return ikon
     t = (judul_teks or "").lower()
-    if "ringkasan" in t:
+    if "dashboard" in t or "ringkasan" in t:
         return "chart"
     if "tracking" in t:
         return "clipboard"
@@ -202,21 +206,25 @@ html, body, [class*="css"], .stMarkdown, .stText, button, input, textarea, selec
 }
 [data-testid="stAppViewContainer"] { background: var(--pln-bg); }
 [data-testid="stHeader"] { background: transparent; }
-.block-container { padding-top: 1.4rem; }
+
+/* lebar konten: header/banner full-width (tepi ke tepi area konten), tanpa efek kartu */
+:root { --gutter: 2.25rem; }
+@media (max-width: 640px) { :root { --gutter: 1rem; } }
+.block-container { padding-top: 0 !important; padding-left: var(--gutter) !important; padding-right: var(--gutter) !important; }
 
 /* sidebar: rail ikon (64px). Melebar jadi panel penuh saat kursor di atas sidebar. Tanpa tombol buka/tutup. */
 [data-testid="stSidebar"] { background: #F6F7F9; border-right: 1px solid #E2E6EC !important;
   width: 64px !important; min-width: 64px !important; max-width: 64px !important; overflow-x: hidden !important;
   transition: width .2s ease, min-width .2s ease, max-width .2s ease; }
-[data-testid="stSidebar"]:hover { width: 280px !important; min-width: 280px !important; max-width: 280px !important; }
+[data-testid="stSidebar"]:is(:hover, :has(.st-key-sidebar_pinned)) { width: 280px !important; min-width: 280px !important; max-width: 280px !important; }
 [data-testid="stSidebar"] > div { overflow: visible !important; }
 [data-testid="stSidebar"] > div:first-child { position: relative; width: 100% !important; padding-top: 1.1rem; }
 [data-testid="stSidebarHeader"], [data-testid="stSidebarCollapseButton"], [data-testid="stSidebarCollapsedControl"],
 [data-testid="stExpandSidebarButton"], [data-testid="stSidebarResizer"],
 [data-testid="stSidebarResizeHandle"] { display: none !important; }
 [data-testid="stSidebarUserContent"] { padding-top: 0 !important; }
-[data-testid="stSidebar"]:not(:hover) [data-testid="stSidebarContent"] { padding-left: 0 !important; padding-right: 0 !important; }
-[data-testid="stSidebar"]:not(:hover) [data-testid="stSidebarUserContent"] { padding: 0 10px !important; margin: 0 !important; width: 64px !important; box-sizing: border-box !important; }
+[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stSidebarContent"] { padding-left: 0 !important; padding-right: 0 !important; }
+[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stSidebarUserContent"] { padding: 0 10px !important; margin: 0 !important; width: 64px !important; box-sizing: border-box !important; }
 [data-testid="stSidebar"] p, [data-testid="stSidebar"] span, [data-testid="stSidebar"] label { color: #1F2A37; }
 [data-testid="stSidebar"] hr { border-color: #E2E6EC; }
 
@@ -226,35 +234,35 @@ html, body, [class*="css"], .stMarkdown, .stText, button, input, textarea, selec
 .brand-sub { font-size: .78rem; color: #6B7786 !important; margin-top: 2px; }
 
 /* rail: sembunyikan teks saat kursor tidak di sidebar */
-[data-testid="stSidebar"]:not(:hover) .brand-judul, [data-testid="stSidebar"]:not(:hover) .brand-sub,
-[data-testid="stSidebar"]:not(:hover) .seksi-side, [data-testid="stSidebar"]:not(:hover) .kartu-akses,
-[data-testid="stSidebar"]:not(:hover) .st-key-cari, [data-testid="stSidebar"]:not(:hover) .st-key-panel_filter_buka,
-[data-testid="stSidebar"]:not(:hover) [data-testid="stPageLink-NavLink"] p,
-[data-testid="stSidebar"]:not(:hover) [data-testid="stPopover"] p,
-[data-testid="stSidebar"]:not(:hover) [data-testid="stAlert"] { display: none !important; }
-[data-testid="stSidebar"]:not(:hover) .brand { border-bottom: none; padding: 0 0 12px; margin-bottom: 8px; text-align: center; }
-[data-testid="stSidebar"]:not(:hover) .brand::before { content: "TP"; display: flex; width: 44px; height: 44px; margin: 0 auto;
+[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) .brand-judul, [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) .brand-sub,
+[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) .seksi-side, [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) .kartu-akses,
+[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) .st-key-cari, [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) .st-key-panel_filter_buka,
+[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stPageLink-NavLink"] p,
+[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stPopover"] p,
+[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stAlert"] { display: none !important; }
+[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) .brand { border-bottom: none; padding: 0 0 12px; margin-bottom: 8px; text-align: center; }
+[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) .brand::before { content: "TP"; display: flex; width: 44px; height: 44px; margin: 0 auto;
   align-items: center; justify-content: center; background: #0B3553; color: #FFFFFF; border-radius: 8px; font-weight: 800; font-size: .85rem; }
-[data-testid="stSidebar"]:not(:hover) [data-testid="stPageLink-NavLink"] { justify-content: center; padding: 8px 0; }
-[data-testid="stSidebar"]:not(:hover) [data-testid="stPopover"] button { justify-content: center; padding: 8px 0; }
-[data-testid="stSidebar"]:not(:hover) .st-key-btn_filter button { padding: 0; }
-[data-testid="stSidebar"]:not(:hover) [data-testid="stPageLink-NavLink"] { width: 44px !important; min-width: 44px; height: 44px; min-height: 44px;
+[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stPageLink-NavLink"] { justify-content: center; padding: 8px 0; }
+[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stPopover"] button { justify-content: center; padding: 8px 0; }
+[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) .st-key-btn_filter button { padding: 0; }
+[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stPageLink-NavLink"] { width: 44px !important; min-width: 44px; height: 44px; min-height: 44px;
   padding: 0 !important; margin: 0 auto 6px; display: flex !important; align-items: center !important; justify-content: center !important; }
-[data-testid="stSidebar"]:not(:hover) [data-testid="stPageLink-NavLink"] * { font-size: 22px !important; line-height: 1 !important; }
-[data-testid="stSidebar"]:not(:hover) [data-testid="stPageLink-NavLink"] > span:last-child { display: none !important; }
-[data-testid="stSidebar"]:not(:hover) [data-testid="stPageLink-NavLink"] > span { margin: 0 !important; padding: 0 !important; }
-[data-testid="stSidebar"]:not(:hover) [data-testid="stPopoverButton"] span[style*="display: contents"] { display: none !important; }
-[data-testid="stSidebar"]:not(:hover) [data-testid="stPageLink-NavLink"] svg { width: 22px !important; height: 22px !important; }
-[data-testid="stSidebar"]:not(:hover) .st-key-btn_filter button { width: 44px !important; min-height: 44px; height: 44px; margin: 0 auto; display: flex !important; align-items: center !important; justify-content: center !important; }
-[data-testid="stSidebar"]:not(:hover) [data-testid="stHorizontalBlock"] { flex-direction: column !important; gap: 0 !important; }
-[data-testid="stSidebar"]:not(:hover) [data-testid="stColumn"] { width: 100% !important; min-width: 0 !important; flex: none !important; }
-[data-testid="stSidebar"]:not(:hover) [data-testid="stColumn"]:has(.st-key-cari) { display: none !important; }
-[data-testid="stSidebar"]:not(:hover) .st-key-btn_filter { width: 44px !important; margin: 0 auto 12px; }
-[data-testid="stSidebar"]:not(:hover) [data-testid="stPopover"] button { width: 44px !important; min-height: 44px; height: 44px; margin: 0 auto;
+[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stPageLink-NavLink"] * { font-size: 22px !important; line-height: 1 !important; }
+[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stPageLink-NavLink"] > span:last-child { display: none !important; }
+[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stPageLink-NavLink"] > span { margin: 0 !important; padding: 0 !important; }
+[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stPopoverButton"] span[style*="display: contents"] { display: none !important; }
+[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stPageLink-NavLink"] svg { width: 22px !important; height: 22px !important; }
+[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) .st-key-btn_filter button { width: 44px !important; min-height: 44px; height: 44px; margin: 0 auto; display: flex !important; align-items: center !important; justify-content: center !important; }
+[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stHorizontalBlock"] { flex-direction: column !important; gap: 0 !important; }
+[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stColumn"] { width: 100% !important; min-width: 0 !important; flex: none !important; }
+[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stColumn"]:has(.st-key-cari) { display: none !important; }
+[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) .st-key-btn_filter { width: 44px !important; margin: 0 auto 12px; }
+[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stPopover"] button { width: 44px !important; min-height: 44px; height: 44px; margin: 0 auto;
   display: flex !important; align-items: center !important; justify-content: center !important; padding: 0 !important; }
-[data-testid="stSidebar"]:not(:hover) [data-testid="stPopoverButton"] { position: relative !important; }
-[data-testid="stSidebar"]:not(:hover) [data-testid="stPopoverButton"] > div { justify-content: center !important; width: 100%; margin: 0 !important; gap: 0 !important; }
-[data-testid="stSidebar"]:not(:hover) [data-testid="stPopoverButton"] div[aria-hidden="true"] { position: absolute !important; width: 0 !important; overflow: hidden !important; }
+[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stPopoverButton"] { position: relative !important; }
+[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stPopoverButton"] > div { justify-content: center !important; width: 100%; margin: 0 !important; gap: 0 !important; }
+[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stPopoverButton"] div[aria-hidden="true"] { position: absolute !important; width: 0 !important; overflow: hidden !important; }
 
 /* kolom pencarian: teks rata kiri, ikon kaca pembesar di kiri */
 [data-testid="stSidebar"] [data-testid="stTextInput"] input,
@@ -329,13 +337,13 @@ html, body, [class*="css"], .stMarkdown, .stText, button, input, textarea, selec
 /* ------------------------------------------------------------------------- */
 .hero-ringkasan {
   position: relative;
-  border-radius: 14px;
+  border-radius: 0;
   overflow: hidden;
-  margin-bottom: 20px;
-  padding: 22px 30px 26px;
+  margin: 0 calc(-1 * var(--gutter)) 20px;
+  padding: 3.6rem var(--gutter) 1.8rem;
   color: #FFFFFF;
   background-color: #0B3553;
-  box-shadow: 0 6px 22px rgba(11, 53, 83, .16);
+  box-shadow: none;
 }
 .hero-overlay {
   position: relative;
@@ -454,16 +462,16 @@ html, body, [class*="css"], .stMarkdown, .stText, button, input, textarea, selec
 .banner-x {
   background: linear-gradient(120deg, #0D3550 0%, #134A6E 62%, #1C5D85 100%);
   color: #FFFFFF;
-  border-radius: 14px;
+  border-radius: 0;
   overflow: hidden;
-  margin-bottom: 18px;
-  box-shadow: 0 4px 16px rgba(13, 53, 80, .14);
+  margin: 0 calc(-1 * var(--gutter)) 18px;
+  box-shadow: none;
 }
 .banner-x-body {
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 18px 24px;
+  padding: 3.6rem var(--gutter) 1.5rem;
 }
 .bx-logo-kosong, .bx-logo-img {
   width: 46px;
@@ -551,12 +559,13 @@ html, body, [class*="css"], .stMarkdown, .stText, button, input, textarea, selec
   font-variant-numeric: tabular-nums;
   margin-top: 2px;
 }
-.kpi .sub { font-size: 12px; color: var(--pln-muted); line-height: 1.35; }
+.kpi .sub { font-size: 12px; color: var(--pln-muted); line-height: 1.35; min-height: 2.7em; }
 
 /* kartu KPI yang bisa diklik (container key "kk_...") */
 [class*="st-key-kk_"] { position: relative; gap: 0; margin-bottom: 10px; }
 [class*="st-key-kk_"] .kpi {
-  min-height: 132px;
+  height: 100%;
+  min-height: 176px;
   margin-bottom: 2px;
   transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
 }
@@ -574,14 +583,28 @@ html, body, [class*="css"], .stMarkdown, .stText, button, input, textarea, selec
   border-radius: 999px;
   margin-top: 4px;
 }
+/* hover: border & shadow mengikuti warna teks angka di kartu (lebar border tidak berubah) */
 [class*="st-key-kk_"]:hover .kpi {
   transform: translateY(-2px);
-  border-color: #9BB6C9;
-  box-shadow: var(--pln-shadow-md);
+  border-color: var(--kpi-c);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--kpi-c) 34%, transparent);
 }
 [class*="st-key-kk_"]:hover .kpi .klik {
-  background: #E4EEF5;
-  border-color: #BDD2E2;
+  color: var(--kpi-c);
+  border-color: var(--kpi-c);
+}
+.klik-ringkas { display: none; }
+
+/* layar kecil: tombol jadi "Rincian" saja dan kartu tersusun 2 kolom yang rapi */
+@media (max-width: 640px) {
+  .klik-penuh { display: none; }
+  .klik-ringkas { display: inline; }
+}
+@media (max-width: 900px) {
+  [data-testid="stHorizontalBlock"]:has([class*="st-key-kk_"]) { flex-wrap: wrap !important; }
+  [data-testid="stHorizontalBlock"]:has([class*="st-key-kk_"]) > [data-testid="stColumn"] {
+    flex: 0 0 calc(50% - 8px) !important; width: calc(50% - 8px) !important; min-width: calc(50% - 8px) !important;
+  }
 }
 [class*="st-key-kk_"] div[data-testid="stElementContainer"]:has(.stButton) {
   position: absolute; inset: 0; z-index: 2; margin: 0;
@@ -672,8 +695,87 @@ button[data-baseweb="tab"][aria-selected="true"] p {
   box-shadow: var(--pln-shadow-sm);
 }
 
-/* login */
-.login-kartu { max-width: 480px; }
+/* ------------------------------------------------------------------------- */
+/* LOGIN (mengikuti referensi: latar penuh, kartu putih di tengah, strip 3 warna) */
+/* ------------------------------------------------------------------------- */
+[data-testid="stAppViewContainer"]:has(.login-latar) { background: transparent !important; }
+[data-testid="stAppViewContainer"]:has(.login-latar) [data-testid="stMain"] { background: transparent !important; }
+.login-latar {
+  position: fixed; inset: 0; z-index: 0;
+  background: linear-gradient(135deg, #07263D 0%, #0C3655 50%, #134A6E 100%);
+}
+.login-latar-box {
+  position: absolute; inset: 6% 5%; border-radius: 14px;
+  border: 1.5px dashed rgba(255, 255, 255, .12);
+}
+[data-testid="stAppViewContainer"]:has(.login-latar) [data-testid="stMain"] { position: relative; z-index: 1; }
+.st-key-login_kartu {
+  position: relative; z-index: 2; max-width: 480px; margin: 0 auto !important;
+  background: #FFFFFF; border-radius: 16px; gap: 0 !important;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .35);
+}
+.login-head {
+  display: flex; align-items: center; gap: 14px; padding: 20px 24px;
+  background: linear-gradient(120deg, #0D3550 0%, #134A6E 100%); color: #FFFFFF;
+  border-radius: 16px 16px 0 0;
+}
+.login-logo-kosong, .login-logo-img { width: 50px; height: 50px; border-radius: 10px; flex-shrink: 0; }
+.login-logo-kosong { background: rgba(255, 255, 255, .08); border: 1.5px dashed rgba(255, 255, 255, .5); }
+.login-logo-img { object-fit: contain; background: rgba(255, 255, 255, .10); }
+.login-head-org { font-size: 16px; font-weight: 800; line-height: 1.25; }
+.login-head-sub { font-size: 13.5px; color: #C7DCEB; margin-top: 2px; }
+.login-strip { display: flex; height: 4px; }
+.login-strip span { flex: 1; }
+.login-strip span:nth-child(1) { background: #F5C518; }
+.login-strip span:nth-child(2) { background: #1E90D6; }
+.login-strip span:nth-child(3) { background: #E0302A; }
+.login-eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .08em; color: #8A6A0A; margin: 22px 26px 0; }
+.login-judul { font-size: 26px; font-weight: 800; color: #0B3553; margin: 4px 26px 0; line-height: 1.2; }
+.login-ket { font-size: 14px; color: #5B6B76; margin: 6px 26px 18px; }
+.st-key-login_isi { padding: 0 26px 22px !important; gap: 0 !important; }
+.st-key-login_isi [data-testid="stForm"] { border: none !important; padding: 0 !important; }
+.st-key-login_isi label p { font-weight: 700 !important; color: #0F2F45 !important; font-size: 14px !important; }
+.st-key-login_isi input {
+  background-color: #EEF4FB !important; border: 1.5px solid #B9CCDD !important; border-radius: 10px !important;
+  padding: 10px 14px 10px 40px !important; height: 46px; color: #0F2F45 !important;
+  background-repeat: no-repeat !important; background-position: 13px center !important;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23134A6E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='8' r='4'/><path d='M4 21a8 8 0 0 1 16 0'/></svg>") !important;
+}
+.st-key-login_isi input[type="password"] {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23134A6E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='4' y='11' width='16' height='10' rx='2'/><path d='M8 11V7a4 4 0 0 1 8 0v4'/></svg>") !important;
+}
+.st-key-login_isi input:focus { border-color: #134A6E !important; box-shadow: 0 0 0 3px rgba(19, 74, 110, .18) !important; }
+.st-key-login_isi [data-testid="stFormSubmitButton"] button {
+  width: 100%; height: 50px; border-radius: 12px; border: none !important;
+  background: #134A6E !important; color: #FFFFFF !important; font-weight: 700; font-size: 16px;
+  box-shadow: 0 6px 16px rgba(19, 74, 110, .25);
+}
+.st-key-login_isi [data-testid="stFormSubmitButton"] button:hover { background: #0D3550 !important; }
+.login-footer {
+  display: flex; align-items: center; gap: 8px; padding: 13px 26px; background: #F5F7FA;
+  border-top: 1px solid #E5EAF0; font-size: 13px; color: #6B7786; border-radius: 0 0 16px 16px;
+}
+
+/* ------------------------------------------------------------------------- */
+/* halaman rincian kartu: header full-width, lalu kartu putih berisi navbar    */
+/* ------------------------------------------------------------------------- */
+.st-key-kartu_rincian {
+  background: #FFFFFF; border: 1px solid var(--pln-border); border-radius: 12px;
+  box-shadow: var(--pln-shadow-sm); padding: 14px 18px 18px; margin-top: 16px;
+}
+.st-key-navbar_rincian { margin-bottom: 6px; }
+.st-key-navbar_rincian button { border-radius: 8px !important; font-weight: 600 !important; }
+
+/* tombol pin sidebar */
+.st-key-sidebar_pinned { display: none !important; }
+.st-key-btn_pin button { background: #FFFFFF !important; border: 1px solid #D5DBE3 !important; color: #1F2A37 !important;
+  border-radius: 8px; min-height: 2.4rem; box-shadow: none !important; }
+.st-key-btn_pin button:hover { background: #EBEEF3 !important; }
+[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) .st-key-btn_pin { width: 44px !important; margin: 0 auto 12px; }
+[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) .st-key-btn_pin button {
+  width: 44px !important; min-height: 44px; height: 44px; margin: 0 auto; padding: 0 !important;
+  display: flex !important; align-items: center !important; justify-content: center !important; }
+[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) .st-key-btn_pin button p { display: none !important; }
 </style>
 """
 
@@ -703,7 +805,7 @@ def banner_hero(
             f'url(\'{BG_HERO_URL}\') center/cover no-repeat;"></div>'
         )
     else:
-        bg_layer = '<div class="hero-bg-blank"></div><div class="hero-bg-blank-box" title="Placeholder gambar latar"></div>'
+        bg_layer = '<div class="hero-bg-blank"></div>'
 
     stats_html = ""
     if stat_kiri or stat_kanan:
@@ -753,8 +855,49 @@ def seksi_garis(teks: str, warna: str = "#0E9F6E"):
     )
 
 
+def _latar_css(url: str | None) -> str:
+    """Latar navy kosong; kalau URL gambar diisi, gambar ditaruh di bawah gradasi."""
+    gradasi = "linear-gradient(120deg,#0D3550 0%,#134A6E 62%,#1C5D85 100%)"
+    return f"background:{gradasi};" if not url else (
+        f"background:linear-gradient(95deg,rgba(7,38,61,.92) 0%,rgba(12,54,85,.78) 55%,rgba(19,74,110,.62) 100%),"
+        f"url('{url}') center/cover no-repeat;")
+
+
+def login_latar():
+    """Latar penuh layar untuk halaman login (kosong dulu, siap diisi gambar)."""
+    if BG_LOGIN_URL:
+        latar = (f"background:linear-gradient(135deg,rgba(7,38,61,.85) 0%,rgba(19,74,110,.7) 100%),"
+                 f"url('{BG_LOGIN_URL}') center/cover no-repeat;")
+    else:
+        latar = ""
+    st.markdown(f'<div class="login-latar" style="{latar}"><div class="login-latar-box"></div></div>',
+                unsafe_allow_html=True)
+
+
+def login_head():
+    """Header kartu login: logo kosong, nama organisasi, dan strip 3 warna."""
+    logo = (f'<img class="login-logo-img" src="{LOGO_LOGIN_URL}" alt="Logo">' if LOGO_LOGIN_URL
+            else '<div class="login-logo-kosong" title="Placeholder logo"></div>')
+    st.markdown(
+        f'<div class="login-head">{logo}<div>'
+        f'<div class="login-head-org">PT PLN Energi Primer Indonesia</div>'
+        f'<div class="login-head-sub">Monitoring Pasokan Bioenergi</div></div></div>'
+        f'<div class="login-strip"><span></span><span></span><span></span></div>'
+        f'<div class="login-eyebrow">BIOENERGI MONITORING · 2026</div>'
+        f'<div class="login-judul">Masuk ke dashboard</div>'
+        f'<div class="login-ket">Masukkan password akses untuk melanjutkan.</div>',
+        unsafe_allow_html=True)
+
+
+def login_footer():
+    st.markdown(
+        f'<div class="login-footer">{ikon_svg("shield", "#6B7786", 16, 1.9)}'
+        f'<span>Akses internal PT PLN EPI</span></div>',
+        unsafe_allow_html=True)
+
+
 def banner(judul: str, keterangan: str = "", warna: str = "hijau", ikon: str | None = None):
-    """Banner judul halaman lain bergaya header PT PLN EPI dengan blank logo dan strip 3 warna."""
+    """Banner judul halaman lain: full-width, latar gambar kosong (placeholder), dan strip 3 warna."""
     judul_bersih = _bersih_emoji(judul)
     nama_ikon = _warna_ikon_dari_judul(judul_bersih, ikon)
     if LOGO_BANNER_URL:
@@ -764,7 +907,7 @@ def banner(judul: str, keterangan: str = "", warna: str = "hijau", ikon: str | N
     chip = f'<div class="bx-ikon-chip">{ikon_svg(nama_ikon, "#FFFFFF", 20, 1.9)}</div>'
     ket_html = f'<div class="bx-ket">{keterangan}</div>' if keterangan else ""
     st.markdown(
-        f'<div class="banner-x">'
+        f'<div class="banner-x" style="{_latar_css(BG_BANNER_URL)}">'
         f'<div class="banner-x-body">{logo}'
         f'<div class="bx-teks">'
         f'<div class="bx-eyebrow">PT PLN Energi Primer Indonesia</div>'
@@ -780,7 +923,8 @@ def _markup_kpi(lab: str, val, w: str, sub: str, ikon: str | None = None, klik: 
     bg_ikon = _tint(w, 0.10)
     bd_ikon = _tint(w, 0.24)
     klik_html = (
-        f'<div class="klik">{ikon_svg("search", "#134A6E", 12, 2.2)}<span>Lihat rincian</span></div>'
+        f'<div class="klik">{ikon_svg("search", "#134A6E", 12, 2.2)}<span class="klik-penuh">Lihat rincian</span>'
+        f'<span class="klik-ringkas">Rincian</span></div>'
         if klik else ""
     )
     return (

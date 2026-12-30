@@ -22,7 +22,7 @@ import konfigurasi as K
 import olah
 import tampilan as T
 
-VERSI_KODE = "29 Des 2026 · v24"  # dinaikkan setiap ada update kode, untuk cek apakah website sudah memakai kode terbaru
+VERSI_KODE = "29 Des 2026 · v27"  # dinaikkan setiap ada update kode, untuk cek apakah website sudah memakai kode terbaru
 
 st.set_page_config(page_title="Tracking Pengadaan Biomassa", layout="wide")
 T.pasang_gaya()
@@ -48,12 +48,17 @@ def _balik_filter():
     st.session_state["filter_buka"] = not st.session_state.get("filter_buka", False)
 
 
+def _balik_pin():
+    """Pin sidebar: kalau di-pin, menu tetap terbuka walaupun kursor tidak di atasnya."""
+    st.session_state["sidebar_pinned"] = not st.session_state.get("sidebar_pinned", False)
+
+
 # ---------------------------------------------------------------------------
 # Navigasi & sidebar (Overview / Projects / Analytics, ikon Material)
 # ---------------------------------------------------------------------------
 SEKSI_MENU = {
     "Overview": [
-        ("Ringkasan", lambda: ringkasan.tampilkan(CTX), "ringkasan", True, ":material/home:"),
+        ("Dashboard", lambda: ringkasan.tampilkan(CTX), "dashboard", True, ":material/home:"),
         ("Riwayat Update", lambda: riwayat.tampilkan(CTX), "riwayat", False, ":material/history:"),
     ],
     "Projects": [
@@ -74,11 +79,21 @@ SEKSI_ST = {
 IKON_HALAMAN = {judul: ikon for daftar in SEKSI_MENU.values() for judul, _f, _u, _d, ikon in daftar}
 NAVIGASI = st.navigation(SEKSI_ST, position="hidden")
 
+PINNED = st.session_state.get("sidebar_pinned", False)
+
 with st.sidebar:
     st.markdown(
         '<div class="brand"><div class="brand-judul">Tracking Pengadaan</div>'
         '<div class="brand-sub">Biomassa · Rendan &amp; Laksdan</div></div>',
         unsafe_allow_html=True)
+    if PINNED:  # penanda untuk CSS: sidebar tetap terbuka (container disembunyikan lewat CSS)
+        with st.container(key="sidebar_pinned"):
+            st.markdown('<span class="penanda-pin"></span>', unsafe_allow_html=True)
+    with st.container(key="btn_pin"):
+        st.button("Lepas pin menu" if PINNED else "Pin menu terbuka",
+                  icon=":material/keep_off:" if PINNED else ":material/push_pin:",
+                  key="tombol_pin", on_click=_balik_pin,
+                  help="Menu tetap terbuka walaupun kursor tidak di atasnya" if not PINNED else "Kembali buka saat disentuh kursor")
     if not DB_URL:
         st.warning("Mode coba (database lokal). Data tidak permanen di Streamlit Cloud. "
                    "Isi `[database] url` di Secrets supaya data tersimpan dan bisa dipakai bersama.")
@@ -146,5 +161,9 @@ CTX = KonteksAplikasi(
     pilih_tahun=pilih_tahun,
     tahun_ada=tahun_ada,
 )
+
+# halaman rincian kartu hanya berlaku di Dashboard: keluar dari Dashboard, tutup rincian
+if NAVIGASI.title != "Dashboard":  # halaman default punya url_path kosong, jadi cek judulnya
+    st.session_state.pop("kartu_terbuka", None)
 
 NAVIGASI.run()

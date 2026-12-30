@@ -64,39 +64,47 @@ def rahasia(kunci, bawaan=None):
 def login():
     if st.session_state.get("masuk"):
         return True
-    T.banner("Tracking Progress Pengadaan Biomassa", "Rendan & Laksdan Biomassa · masuk untuk mulai", "hijau")
     # password juga dicari di bawah [database], kalau baris password tidak sengaja ditaruh di bawah judul itu
     pw_benar = rahasia("password") or rahasia("database.password")
     pw_lihat = rahasia("password_view") or rahasia("database.password_view")  # akun "lihat saja" (opsional)
     pw_benar = str(pw_benar).strip() if pw_benar else None
     pw_lihat = str(pw_lihat).strip() if pw_lihat else None
+    T.login_latar()
     if not pw_benar:
         # AMAN: tanpa password di Secrets, website DIKUNCI (tidak pernah terbuka tanpa password)
         st.error("Website dikunci karena password belum diatur di **Secrets**. Admin: buka share.streamlit.io → "
                  "app ini → ⋮ → **Settings → Secrets**, lalu tulis `password = \"...\"` di **baris paling atas** "
                  "(di atas `[database]`), simpan, dan tunggu ±1 menit.")
         st.stop()
-    with st.form("login"):
-        nama = st.text_input("Nama Anda (wajib)",
-                             help="Dicatat di Riwayat Update setiap kali Anda mengubah data.")
-        pw = st.text_input("Password", type="password")
-        ok = st.form_submit_button("Masuk", type="primary")
-    if ok:
-        if hmac.compare_digest(pw.encode(), pw_benar.encode()):
-            peran = "editor"
-        elif pw_lihat and hmac.compare_digest(pw.encode(), pw_lihat.encode()):
-            peran = "view"
-        else:
-            peran = None
-        if peran is None:
-            st.error("Password salah.")
-        elif len(nama.strip()) < 3:
-            st.error("Nama wajib diisi (minimal 3 huruf) supaya tercatat di riwayat update.")
-        else:
-            st.session_state["masuk"] = True
-            st.session_state["peran"] = peran
-            st.session_state["nama"] = " ".join(nama.split()).title() if nama.strip().islower() else " ".join(nama.split())
-            st.rerun()
+
+    st.markdown('<div style="height:8vh"></div>', unsafe_allow_html=True)
+    _, tengah, _ = st.columns([1, 1.1, 1])
+    with tengah, st.container(key="login_kartu"):
+        T.login_head()
+        with st.container(key="login_isi"):
+            with st.form("login", border=False):
+                nama = st.text_input("Nama Anda", placeholder="Nama lengkap (wajib)",
+                                     help="Dicatat di Riwayat Update setiap kali Anda mengubah data.")
+                pw = st.text_input("Password", type="password", placeholder="Masukkan password")
+                ok = st.form_submit_button("Masuk  →", type="primary", use_container_width=True)
+            if ok:
+                if hmac.compare_digest(pw.encode(), pw_benar.encode()):
+                    peran = "editor"
+                elif pw_lihat and hmac.compare_digest(pw.encode(), pw_lihat.encode()):
+                    peran = "view"
+                else:
+                    peran = None
+                if peran is None:
+                    st.error("Password salah.")
+                elif len(nama.strip()) < 3:
+                    st.error("Nama wajib diisi (minimal 3 huruf) supaya tercatat di riwayat update.")
+                else:
+                    st.session_state["masuk"] = True
+                    st.session_state["peran"] = peran
+                    st.session_state["nama"] = " ".join(nama.split()).title() if nama.strip().islower() \
+                        else " ".join(nama.split())
+                    st.rerun()
+        T.login_footer()
     return False
 
 

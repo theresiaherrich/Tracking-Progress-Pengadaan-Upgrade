@@ -1,4 +1,4 @@
-"""Halaman: Ringkasan (KPI, grafik status, tabel metode, dan dialog rincian kartu)."""
+"""Halaman: Dashboard (KPI, grafik status, tabel metode, dan halaman rincian kartu)."""
 from datetime import date
 
 import altair as alt
@@ -325,73 +325,70 @@ def rincian_total(ctx: KonteksAplikasi, judul_kartu: str, d: pd.DataFrame):
 
 
 def rincian_kartu(ctx: KonteksAplikasi, judul_kartu: str, d: pd.DataFrame):
-    """Jendela pop-up berisi daftar pengadaan di balik angka kartu."""
-    @st.dialog(f"Rincian: {judul_kartu}", width="large")
-    def _isi():
-        if d.empty:
-            st.caption(f"Filter: {ctx.label_filter} · **0 pengadaan**")
-            st.info("Tidak ada pengadaan di sini.")
-            return
-        if judul_kartu == "Total Pengadaan":
-            rincian_total(ctx, judul_kartu, d)
-            return
-        x = d.copy()
-        x["Metode / Kategori"] = x["metode"].where(x["kategori"] == "Molekul", x["kategori"]).fillna("(Belum diisi)")
-        urut = ["tanggal_kontrak"] if judul_kartu.startswith(("Terkontrak", "Volume")) else ["tanggal_nodin_rks"]
-        x = x.sort_values(urut + ["id"], ascending=False, na_position="last")
-        t = x[[k for k in KOLOM_RINCIAN if k in x.columns]].copy()
-        t.insert(3, "catatan", ["Belum ada PIC Pengadaan" if st_ == "Proses Pengadaan" and not olah.teks(p) else ""
-                                for st_, p in zip(x["status"], x["pic_pengadaan"])])
-        t["status"] = t["status"].map(T.label_status)
-        for k in ("tanggal_nodin_rks", "due_date", "tanggal_kontrak"):
-            t[k] = t[k].map(_tgl_teks)
-        for k in ("id", "tahun", "hari"):
-            t[k] = pd.to_numeric(t[k], errors="coerce").astype("Int64")
-        if not t["catatan"].any():
-            t = t.drop(columns=["catatan"])
-        t = kosongkan_teks(t).rename(columns=K.LABEL | {"id": "ID", "status": "Status", "hari": "Hari",
-                                                        "catatan": "Catatan"})
-        st.caption("Ketik di kotak bawah judul kolom untuk memfilter (misal PLTU, metode, PIC), atau klik judul kolom "
-                   "kolom untuk pilihan filter lain. Klik judul kolom untuk mengurutkan.")
-        edit_lab = {K.LABEL[k]: v for k, v in EDIT_RINCIAN.items()} if ctx.bisa_edit else None
-        if ctx.bisa_edit:
-            st.caption("Kolom berlatar kuning bisa diedit: **klik 2x** sel → ubah → Enter. Tanggal ditulis "
-                       "DD/MM/YYYY. Setelah selesai, tekan **Simpan perubahan** di bawah tabel.")
-        lolos = tabel_filter(t, f"grid_{judul_kartu}_{versi_data()}", bisa_edit=edit_lab)
-        if ctx.bisa_edit:
-            simpan_rincian(ctx, t, lolos, d, judul_kartu)
-        ids = set(pd.to_numeric(lolos["ID"], errors="coerce").dropna().astype(int)) if "ID" in lolos else set(x["id"])
-        x = x[x["id"].isin(ids)]
-        st.caption(f"Filter di samping kiri: {ctx.label_filter} · **{len(x)} dari {len(d)} pengadaan** tampil")
-        st.download_button("Download daftar ini (Excel)", ekspor.buat_excel(d[d["id"].isin(ids)]),
-                           file_name=f"Rincian_{judul_kartu.replace(' ', '_').replace('/', '')}_{date.today():%Y%m%d}.xlsx")
-        if x.empty:
-            return
-        vol = pd.to_numeric(x["volume_kontrak"], errors="coerce")
-        x["_vol"] = vol.where(x["status"] == "Terkontrak")
-        x["_volp"] = pd.to_numeric(x["volume_pengadaan"], errors="coerce")
-        c1, c2 = st.columns(2)
-        with c1:
-            st.markdown("**Per metode** (mengikuti filter tabel)")
-            r = x.groupby("Metode / Kategori").agg(Jumlah=("id", "count"), **{"Vol Pengadaan (MT)": ("_volp", "sum"),
-                                                                               "Vol Terkontrak (MT)": ("_vol", "sum")})
-            if not (x["status"] == "Terkontrak").any():
-                r = r.drop(columns=["Vol Terkontrak (MT)"])
-            r = r.sort_values("Jumlah", ascending=False)
-            r.loc["TOTAL"] = r.sum()
-            st.dataframe(r.style.format({k: fmt_angka for k in r.columns}), use_container_width=True)
-        with c2:
-            st.markdown("**Per PIC Pengadaan** (mengikuti filter tabel)")
-            pic = x.assign(PIC=x["pic_pengadaan"].map(olah.pecah_pic)).explode("PIC")
-            pic["PIC"] = pic["PIC"].fillna("(Belum ada PIC Pengadaan)")
-            rp = pic.groupby("PIC").size().sort_values(ascending=False).rename("Jumlah").to_frame()
-            if x["status"].nunique() > 1:
-                rp = rp.join(pd.crosstab(pic["PIC"], pic["status"].map(T.label_status)))
-            st.dataframe(rp, use_container_width=True,
-                         column_config={"PIC": st.column_config.TextColumn(width="medium")})
-        if ctx.bisa_edit:
-            st.caption("Untuk mengubah data, pakai halaman **Tracking** (bagian Daftar Pengadaan atau Tambah / Ubah), cari dengan ID di atas.")
-    _isi()
+    """Isi halaman rincian: daftar pengadaan di balik satu kartu Ringkasan (tampil full layar, bukan pop-up)."""
+    if d.empty:
+        st.caption(f"Filter: {ctx.label_filter} · **0 pengadaan**")
+        st.info("Tidak ada pengadaan di sini.")
+        return
+    if judul_kartu == "Total Pengadaan":
+        rincian_total(ctx, judul_kartu, d)
+        return
+    x = d.copy()
+    x["Metode / Kategori"] = x["metode"].where(x["kategori"] == "Molekul", x["kategori"]).fillna("(Belum diisi)")
+    urut = ["tanggal_kontrak"] if judul_kartu.startswith(("Terkontrak", "Volume")) else ["tanggal_nodin_rks"]
+    x = x.sort_values(urut + ["id"], ascending=False, na_position="last")
+    t = x[[k for k in KOLOM_RINCIAN if k in x.columns]].copy()
+    t.insert(3, "catatan", ["Belum ada PIC Pengadaan" if st_ == "Proses Pengadaan" and not olah.teks(p) else ""
+                            for st_, p in zip(x["status"], x["pic_pengadaan"])])
+    t["status"] = t["status"].map(T.label_status)
+    for k in ("tanggal_nodin_rks", "due_date", "tanggal_kontrak"):
+        t[k] = t[k].map(_tgl_teks)
+    for k in ("id", "tahun", "hari"):
+        t[k] = pd.to_numeric(t[k], errors="coerce").astype("Int64")
+    if not t["catatan"].any():
+        t = t.drop(columns=["catatan"])
+    t = kosongkan_teks(t).rename(columns=K.LABEL | {"id": "ID", "status": "Status", "hari": "Hari",
+                                                    "catatan": "Catatan"})
+    st.caption("Ketik di kotak bawah judul kolom untuk memfilter (misal PLTU, metode, PIC), atau klik judul kolom "
+               "kolom untuk pilihan filter lain. Klik judul kolom untuk mengurutkan.")
+    edit_lab = {K.LABEL[k]: v for k, v in EDIT_RINCIAN.items()} if ctx.bisa_edit else None
+    if ctx.bisa_edit:
+        st.caption("Kolom berlatar kuning bisa diedit: **klik 2x** sel → ubah → Enter. Tanggal ditulis "
+                   "DD/MM/YYYY. Setelah selesai, tekan **Simpan perubahan** di bawah tabel.")
+    lolos = tabel_filter(t, f"grid_{judul_kartu}_{versi_data()}", bisa_edit=edit_lab)
+    if ctx.bisa_edit:
+        simpan_rincian(ctx, t, lolos, d, judul_kartu)
+    ids = set(pd.to_numeric(lolos["ID"], errors="coerce").dropna().astype(int)) if "ID" in lolos else set(x["id"])
+    x = x[x["id"].isin(ids)]
+    st.caption(f"Filter di samping kiri: {ctx.label_filter} · **{len(x)} dari {len(d)} pengadaan** tampil")
+    st.download_button("Download daftar ini (Excel)", ekspor.buat_excel(d[d["id"].isin(ids)]),
+                       file_name=f"Rincian_{judul_kartu.replace(' ', '_').replace('/', '')}_{date.today():%Y%m%d}.xlsx")
+    if x.empty:
+        return
+    vol = pd.to_numeric(x["volume_kontrak"], errors="coerce")
+    x["_vol"] = vol.where(x["status"] == "Terkontrak")
+    x["_volp"] = pd.to_numeric(x["volume_pengadaan"], errors="coerce")
+    c1, c2 = st.columns(2)
+    with c1:
+        st.markdown("**Per metode** (mengikuti filter tabel)")
+        r = x.groupby("Metode / Kategori").agg(Jumlah=("id", "count"), **{"Vol Pengadaan (MT)": ("_volp", "sum"),
+                                                                           "Vol Terkontrak (MT)": ("_vol", "sum")})
+        if not (x["status"] == "Terkontrak").any():
+            r = r.drop(columns=["Vol Terkontrak (MT)"])
+        r = r.sort_values("Jumlah", ascending=False)
+        r.loc["TOTAL"] = r.sum()
+        st.dataframe(r.style.format({k: fmt_angka for k in r.columns}), use_container_width=True)
+    with c2:
+        st.markdown("**Per PIC Pengadaan** (mengikuti filter tabel)")
+        pic = x.assign(PIC=x["pic_pengadaan"].map(olah.pecah_pic)).explode("PIC")
+        pic["PIC"] = pic["PIC"].fillna("(Belum ada PIC Pengadaan)")
+        rp = pic.groupby("PIC").size().sort_values(ascending=False).rename("Jumlah").to_frame()
+        if x["status"].nunique() > 1:
+            rp = rp.join(pd.crosstab(pic["PIC"], pic["status"].map(T.label_status)))
+        st.dataframe(rp, use_container_width=True,
+                     column_config={"PIC": st.column_config.TextColumn(width="medium")})
+    if ctx.bisa_edit:
+        st.caption("Untuk mengubah data, pakai halaman **Tracking** (bagian Daftar Pengadaan atau Tambah / Ubah), cari dengan ID di atas.")
 
 
 def _waktu_hero(data: pd.DataFrame):
@@ -408,20 +405,9 @@ def _waktu_hero(data: pd.DataFrame):
     return tgl_panjang, data_per
 
 
-def tampilkan(ctx: KonteksAplikasi):
-    df = ctx.df
-    data = ctx.data
-    tgl_panjang, data_per = _waktu_hero(data)
-    T.banner_hero(
-        "Ringkasan Progress Pengadaan",
-        f"Filter: {ctx.label_filter} · Pantau progres RKS, pengadaan, kontrak, dan target waktu dalam satu tampilan.",
-        tanggal_teks=tgl_panjang,
-        stat_kiri=("Total pengadaan", fmt_angka(len(df))),
-        stat_kanan=("Data per", data_per),
-    )
-    if df.empty:
-        st.info("Belum ada data. Buka halaman **Tracking**, lalu pilih bagian **Upload & Download** untuk mengisi data awal.")
-        return
+def _susun_kartu(ctx: KonteksAplikasi, df: pd.DataFrame):
+    """Hitung angka tiap kartu Ringkasan. Mengembalikan (baris_status, baris_volume, jumlah_perlu_dicek, lewat_due).
+    Tiap baris: (judul, nilai, warna, keterangan, data_pengadaan_di_balik_kartu)."""
     jml = df["status"].value_counts()
     n = len(df)
 
@@ -452,14 +438,62 @@ def tampilkan(ctx: KonteksAplikasi):
         ("Perlu Dicek", n_cek, "#B91C1C", "belum ada kabar / belum ada di Monitoring RKS", df[df["status"] == "Perlu Dicek"]),
         ("Lewat Due Date", len(lewat_due), "#9333EA", "proses pengadaan melewati due date", lewat_due),
     ]
+    return baris1, baris2, n_cek, lewat_due
+
+
+def _tutup_rincian():
+    """Dipanggil tombol Kembali: kembali ke tampilan Dashboard."""
+    st.session_state.pop("kartu_terbuka", None)
+
+
+def _navbar_rincian():
+    """Navbar halaman rincian: hanya tombol Kembali, berada di dalam kartu di bawah header."""
+    with st.container(key="navbar_rincian"):
+        st.button("Kembali", icon=":material/arrow_back:", key="kembali_dashboard", on_click=_tutup_rincian)
+
+
+def _halaman_rincian(ctx: KonteksAplikasi, judul_kartu: str, d: pd.DataFrame):
+    """Halaman rincian satu kartu: header full-width di atas, lalu kartu berisi navbar Kembali dan tabel."""
+    T.banner(f"Rincian: {judul_kartu}", f"{len(d)} pengadaan · filter: {ctx.label_filter}", "hijau")
+    with st.container(key="kartu_rincian"):
+        _navbar_rincian()
+        rincian_kartu(ctx, judul_kartu, d)
+
+
+def tampilkan(ctx: KonteksAplikasi):
+    df = ctx.df
+    data = ctx.data
+    kartu_buka = st.session_state.get("kartu_terbuka")
+    if kartu_buka and not df.empty:
+        baris1, baris2, _, _ = _susun_kartu(ctx, df)
+        cocok = [b for b in baris1 + baris2 if b[0] == kartu_buka]
+        if cocok:
+            _halaman_rincian(ctx, cocok[0][0], cocok[0][4])
+            return
+    st.session_state.pop("kartu_terbuka", None)
+
+    tgl_panjang, data_per = _waktu_hero(data)
+    T.banner_hero(
+        "Dashboard Progress Pengadaan",
+        f"Filter: {ctx.label_filter} · Pantau progres RKS, pengadaan, kontrak, dan target waktu dalam satu tampilan.",
+        tanggal_teks=tgl_panjang,
+        stat_kiri=("Total pengadaan", fmt_angka(len(df))),
+        stat_kanan=("Data per", data_per),
+    )
+    if df.empty:
+        st.info("Belum ada data. Buka halaman **Tracking**, lalu pilih bagian **Upload & Download** untuk mengisi data awal.")
+        return
+    baris1, baris2, n_cek, lewat_due = _susun_kartu(ctx, df)
     for label_seksi, warna_seksi, baris, kunci in (
-        ("Ringkasan status", "#0E9F6E", baris1, "r1"),
+        ("Dashboard status", "#0E9F6E", baris1, "r1"),
         ("Volume & monitoring", "#F59E0B", baris2, "r2"),
     ):
         T.seksi_garis(label_seksi, warna_seksi)
         i = T.kartu_klik([b[:4] for b in baris], kunci)
         if i is not None:
-            rincian_kartu(ctx, baris[i][0], baris[i][4])
+            # buka halaman rincian penuh (bukan pop-up): simpan judul kartu, lalu tampilkan ulang
+            st.session_state["kartu_terbuka"] = baris[i][0]
+            st.rerun()
     if n_cek:
         st.warning(f"Ada **{n_cek}** pengadaan berstatus **Perlu Dicek**: sudah dikirim ke Laksdan tapi belum ada "
                    "kabar progresnya, atau ada di Rencana Pengadaan tapi tidak ada di Monitoring RKS Rendan. Klik kartu **Perlu Dicek** untuk melihat daftarnya, lalu update "
