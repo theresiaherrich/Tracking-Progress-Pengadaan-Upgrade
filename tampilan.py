@@ -218,19 +218,17 @@ html, body, [class*="css"], .stMarkdown, .stText, button, input, textarea, selec
 @media (max-width: 640px) { :root { --gutter: 1rem; } }
 .block-container { padding-top: 0 !important; padding-left: var(--gutter) !important; padding-right: var(--gutter) !important; }
 
-/* sidebar: rail ikon (64px). Melebar jadi panel penuh saat kursor di atas sidebar. Tanpa tombol buka/tutup. */
+/* sidebar desktop: rail ikon (64px), melebar jadi panel saat kursor di atasnya */
 [data-testid="stSidebar"] { background: #F6F7F9; border-right: 1px solid #E2E6EC !important;
   width: 64px !important; min-width: 64px !important; max-width: 64px !important; overflow-x: hidden !important;
   transition: width .2s ease, min-width .2s ease, max-width .2s ease; }
-[data-testid="stSidebar"]:is(:hover, :has(.st-key-sidebar_pinned)) { width: 280px !important; min-width: 280px !important; max-width: 280px !important; }
+[data-testid="stSidebar"]:is(:hover, :has(.st-key-panel_filter_buka)) { width: 280px !important; min-width: 280px !important; max-width: 280px !important; }
 [data-testid="stSidebar"] > div { overflow: visible !important; }
 [data-testid="stSidebar"] > div:first-child { position: relative; width: 100% !important; padding-top: 1.1rem; }
 [data-testid="stSidebarHeader"], [data-testid="stSidebarCollapseButton"], [data-testid="stSidebarCollapsedControl"],
 [data-testid="stExpandSidebarButton"], [data-testid="stSidebarResizer"],
 [data-testid="stSidebarResizeHandle"] { display: none !important; }
 [data-testid="stSidebarUserContent"] { padding-top: 0 !important; }
-[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stSidebarContent"] { padding-left: 0 !important; padding-right: 0 !important; }
-[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stSidebarUserContent"] { padding: 0 10px !important; margin: 0 !important; width: 64px !important; box-sizing: border-box !important; }
 [data-testid="stSidebar"] p, [data-testid="stSidebar"] span, [data-testid="stSidebar"] label { color: #1F2A37; }
 [data-testid="stSidebar"] hr { border-color: #E2E6EC; }
 
@@ -239,36 +237,93 @@ html, body, [class*="css"], .stMarkdown, .stText, button, input, textarea, selec
 .brand-judul { font-size: 1.05rem; font-weight: 800; color: #0B3553 !important; line-height: 1.3; }
 .brand-sub { font-size: .78rem; color: #6B7786 !important; margin-top: 2px; }
 
-/* rail: sembunyikan teks saat kursor tidak di sidebar */
-[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) .brand-judul, [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) .brand-sub,
-[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) .seksi-side, [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) .kartu-akses,
-[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) .st-key-cari, [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) .st-key-panel_filter_buka,
-[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stPageLink-NavLink"] p,
-[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stPopover"] p,
-[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stAlert"] { display: none !important; }
-[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) .brand { border-bottom: none; padding: 0 0 12px; margin-bottom: 8px; text-align: center; }
-[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) .brand::before { content: "TP"; display: flex; width: 44px; height: 44px; margin: 0 auto;
-  align-items: center; justify-content: center; background: #0B3553; color: #FFFFFF; border-radius: 8px; font-weight: 800; font-size: .85rem; }
-[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stPageLink-NavLink"] { justify-content: center; padding: 8px 0; }
-[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stPopover"] button { justify-content: center; padding: 8px 0; }
-[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) .st-key-btn_filter button { padding: 0; }
-[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stPageLink-NavLink"] { width: 44px !important; min-width: 44px; height: 44px; min-height: 44px;
-  padding: 0 !important; margin: 0 auto 6px; display: flex !important; align-items: center !important; justify-content: center !important; }
-[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stPageLink-NavLink"] * { font-size: 22px !important; line-height: 1 !important; }
-[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stPageLink-NavLink"] > span:last-child { display: none !important; }
-[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stPageLink-NavLink"] > span { margin: 0 !important; padding: 0 !important; }
-[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stPopoverButton"] span[style*="display: contents"] { display: none !important; }
-[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stPageLink-NavLink"] svg { width: 22px !important; height: 22px !important; }
-[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) .st-key-btn_filter button { width: 44px !important; min-height: 44px; height: 44px; margin: 0 auto; display: flex !important; align-items: center !important; justify-content: center !important; }
-[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stHorizontalBlock"] { flex-direction: column !important; gap: 0 !important; }
-[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stColumn"] { width: 100% !important; min-width: 0 !important; flex: none !important; }
-[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stColumn"]:has(.st-key-cari) { display: none !important; }
-[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) .st-key-btn_filter { width: 44px !important; margin: 0 auto 12px; }
-[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stPopover"] button { width: 44px !important; min-height: 44px; height: 44px; margin: 0 auto;
-  display: flex !important; align-items: center !important; justify-content: center !important; padding: 0 !important; }
-[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stPopoverButton"] { position: relative !important; }
-[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stPopoverButton"] > div { justify-content: center !important; width: 100%; margin: 0 !important; gap: 0 !important; }
-[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) [data-testid="stPopoverButton"] div[aria-hidden="true"] { position: absolute !important; width: 0 !important; overflow: hidden !important; }
+/* rail desktop: saat kursor tidak di sidebar, tampilkan ikon saja */
+@media (min-width: 769px) {
+  [data-testid="stSidebar"] { margin-left: 0 !important; transform: none !important; visibility: visible !important; }
+  [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-panel_filter_buka))) [data-testid="stSidebarContent"] { padding-left: 0 !important; padding-right: 0 !important; }
+  [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-panel_filter_buka))) [data-testid="stSidebarUserContent"] { padding: 0 10px !important; margin: 0 !important; width: 64px !important; box-sizing: border-box !important; }
+  [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-panel_filter_buka))) .brand-judul, [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-panel_filter_buka))) .brand-sub,
+  [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-panel_filter_buka))) .seksi-side, [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-panel_filter_buka))) .kartu-akses,
+  [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-panel_filter_buka))) .st-key-cari, [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-panel_filter_buka))) .st-key-panel_filter_buka,
+  [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-panel_filter_buka))) [data-testid="stPageLink-NavLink"] p,
+  [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-panel_filter_buka))) [data-testid="stPopover"] p,
+  [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-panel_filter_buka))) [data-testid="stAlert"] { display: none !important; }
+  [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-panel_filter_buka))) .brand { border-bottom: none; padding: 0 0 12px; margin-bottom: 8px; text-align: center; }
+  [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-panel_filter_buka))) .brand::before { content: "TP"; display: flex; width: 44px; height: 44px; margin: 0 auto;
+    align-items: center; justify-content: center; background: #0B3553; color: #FFFFFF; border-radius: 8px; font-weight: 800; font-size: .85rem; }
+  [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-panel_filter_buka))) [data-testid="stPageLink-NavLink"] { width: 44px !important; min-width: 44px; height: 44px; min-height: 44px;
+    padding: 0 !important; margin: 0 auto 6px; display: flex !important; align-items: center !important; justify-content: center !important; }
+  [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-panel_filter_buka))) [data-testid="stPageLink-NavLink"] * { font-size: 22px !important; line-height: 1 !important; }
+  [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-panel_filter_buka))) [data-testid="stPageLink-NavLink"] > span:last-child { display: none !important; }
+  [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-panel_filter_buka))) [data-testid="stPageLink-NavLink"] > span { margin: 0 !important; padding: 0 !important; }
+  [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-panel_filter_buka))) [data-testid="stPageLink-NavLink"] svg { width: 22px !important; height: 22px !important; }
+  [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-panel_filter_buka))) [data-testid="stPopover"] button { width: 44px !important; min-height: 44px; height: 44px; margin: 0 auto;
+    display: flex !important; align-items: center !important; justify-content: center !important; padding: 0 !important; }
+  [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-panel_filter_buka))) [data-testid="stPopoverButton"] { position: relative !important; }
+  [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-panel_filter_buka))) [data-testid="stPopoverButton"] > div { justify-content: center !important; width: 100%; margin: 0 !important; gap: 0 !important; }
+  [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-panel_filter_buka))) [data-testid="stPopoverButton"] div[aria-hidden="true"] { position: absolute !important; width: 0 !important; overflow: hidden !important; }
+  [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-panel_filter_buka))) [data-testid="stPopoverButton"] span[style*="display: contents"] { display: none !important; }
+  [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-panel_filter_buka))) .st-key-btn_filter { width: 44px !important; margin: 0 auto 12px; }
+  [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-panel_filter_buka))) .st-key-btn_filter button { width: 44px !important; min-height: 44px; height: 44px; margin: 0 auto; padding: 0 !important;
+    display: flex !important; align-items: center !important; justify-content: center !important; }
+  [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-panel_filter_buka))) [data-testid="stHorizontalBlock"] { flex-direction: column !important; gap: 0 !important; }
+  [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-panel_filter_buka))) [data-testid="stColumn"] { width: 100% !important; min-width: 0 !important; flex: none !important; }
+  [data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-panel_filter_buka))) [data-testid="stColumn"]:has(.st-key-cari) { display: none !important; }
+}
+
+/* navbar mobile sendiri (burger + judul). Tersembunyi di desktop. */
+.m-topbar { display: none; }
+
+/* sidebar mobile (layar <= 768px): panel penuh yang dibuka dan ditutup lewat tombol menu */
+@media (max-width: 768px) {
+  [data-testid="stSidebar"], [data-testid="stSidebar"]:hover { width: min(300px, 84vw) !important;
+    min-width: min(300px, 84vw) !important; max-width: min(300px, 84vw) !important; overflow-x: hidden !important; }
+  [data-testid="stSidebarHeader"], [data-testid="stSidebarCollapseButton"] { display: flex !important; }
+  [data-testid="stSidebarCollapsedControl"], [data-testid="stExpandSidebarButton"] { display: flex !important; }
+  [data-testid="stSidebarCollapsedControl"] button, [data-testid="stExpandSidebarButton"],
+  [data-testid="stSidebarCollapseButton"] button { background: #FFFFFF !important; border: 1px solid #D5DBE3 !important;
+    border-radius: 8px !important; color: #0B3553 !important; }
+  [data-testid="stSidebarContent"] { padding: 0 14px !important; }
+  [data-testid="stSidebarUserContent"] { padding: 0 !important; width: 100% !important; }
+  [data-testid="stSidebar"] [data-testid="stHorizontalBlock"] { flex-direction: row !important; flex-wrap: nowrap !important; gap: 8px !important; }
+  [data-testid="stSidebar"] [data-testid="stColumn"] { min-width: 0 !important; }
+  [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] { min-height: 44px; }
+
+  /* header navy di atas, konten dimulai di bawahnya (tidak tumpang tindih) */
+  [data-testid="stHeader"] { background: #0B3553 !important; border-bottom: none !important; height: 3.25rem !important; }
+  [data-testid="stToolbar"], [data-testid="stDecoration"] { display: none !important; }
+  .block-container { padding-top: 3.25rem !important; }
+
+  /* tombol menu: ikon burger putih, tanpa kotak dan tanpa panah */
+  [data-testid="stSidebarCollapsedControl"], [data-testid="stExpandSidebarButton"] { display: flex !important; align-items: center !important; }
+  [data-testid="stSidebarCollapsedControl"] { position: fixed !important; top: .25rem !important; left: .5rem !important; z-index: 1000 !important; }
+  [data-testid="stSidebarCollapsedControl"] button, [data-testid="stExpandSidebarButton"] { background: transparent !important; border: none !important;
+    box-shadow: none !important; width: 44px !important; height: 44px !important; min-width: 44px !important; padding: 0 !important;
+    display: flex !important; align-items: center !important; justify-content: center !important; position: relative !important; }
+  [data-testid="stSidebarCollapsedControl"] button svg, [data-testid="stExpandSidebarButton"] svg { display: none !important; }
+  [data-testid="stSidebarCollapsedControl"] button::before, [data-testid="stExpandSidebarButton"]::before {
+    content: ""; display: block; width: 24px; height: 24px; background: #FFFFFF;
+    -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M3 6h18M3 12h18M3 18h18' stroke='black' stroke-width='2.2' stroke-linecap='round'/></svg>") center / contain no-repeat;
+    mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M3 6h18M3 12h18M3 18h18' stroke='black' stroke-width='2.2' stroke-linecap='round'/></svg>") center / contain no-repeat; }
+
+  /* tombol tutup (X) di dalam sidebar: ikon putih juga */
+  [data-testid="stSidebarCollapseButton"] button { background: transparent !important; border: none !important; box-shadow: none !important; }
+  [data-testid="stSidebarCollapseButton"] button svg { fill: #0B3553 !important; color: #0B3553 !important; }
+
+  /* navbar mobile sendiri menggantikan tombol bawaan Streamlit (semua tombol bawaan disembunyikan) */
+  [data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapsedControl"], [data-testid="stSidebarCollapseButton"],
+  [data-testid="stHeader"] { display: none !important; }
+  .m-topbar { display: flex !important; position: fixed; top: 0; left: 0; right: 0; height: 3.25rem; z-index: 1001;
+    background: #0B3553; align-items: center; gap: 10px; padding: 0 12px; box-sizing: border-box; }
+  .m-menu summary { list-style: none; cursor: pointer; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; }
+  .m-menu summary::-webkit-details-marker { display: none; }
+  .m-judul { color: #FFFFFF; font-weight: 800; font-size: 1rem; line-height: 1.2; }
+  :root:not(:has(.m-menu[open])) [data-testid="stSidebar"] { transform: translateX(-105%) !important; visibility: hidden !important; }
+  :root:has(.m-menu[open]) [data-testid="stSidebar"] { transform: none !important; visibility: visible !important;
+    position: fixed !important; top: 3.25rem !important; bottom: 0 !important; left: 0 !important; height: auto !important;
+    width: min(300px, 84vw) !important; min-width: min(300px, 84vw) !important; max-width: min(300px, 84vw) !important;
+    z-index: 1000 !important; overflow-y: auto !important; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); background: #F6F7F9 !important; }
+}
 
 /* kolom pencarian: teks rata kiri, ikon kaca pembesar di kiri */
 [data-testid="stSidebar"] [data-testid="stTextInput"] input,
@@ -276,27 +331,39 @@ html, body, [class*="css"], .stMarkdown, .stText, button, input, textarea, selec
   border-radius: 8px; color: #1F2A37 !important; border-color: #D5DBE3 !important;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%236B7786' stroke-width='2'><circle cx='7' cy='7' r='5'/><path d='M11 11l3.5 3.5'/></svg>") !important;
   background-repeat: no-repeat !important; background-position: 11px center !important; }
-[data-testid="stSidebar"] input:focus { border-color: #0B3553 !important; box-shadow: 0 0 0 1px #0B3553 !important; }
 [data-testid="stSidebar"] input::placeholder { text-align: left; }
 
 /* warna pilihan (multiselect, fokus): navy, bukan hijau */
-[data-testid="stSidebar"] [data-baseweb="tag"] { background-color: #0B3553 !important; border-radius: 6px; }
-[data-testid="stSidebar"] [data-baseweb="tag"] span, [data-testid="stSidebar"] [data-baseweb="tag"] svg { color: #FFFFFF !important; fill: #FFFFFF !important; }
-[data-testid="stSidebar"] [data-baseweb="select"] > div:first-child { background: #FFFFFF !important; border-radius: 8px; border-color: #D5DBE3 !important; }
+/* chip pilihan (2026 ×): navy, teks putih */
+[data-testid="stSidebar"] [data-testid="stMultiSelect"] [data-baseweb="tag"] { background-color: #134A6E !important; border-radius: 6px; }
+/* teks chip: putih, dipaksa lewat color, fill, dan -webkit-text-fill-color (menimpa warna bawaan Streamlit) */
+[data-testid="stSidebar"] [data-baseweb="tag"] span:not([role]), [data-testid="stSidebar"] [data-baseweb="tag"] *,
+[data-testid="stSidebar"] [data-baseweb="tag"] span, [data-testid="stSidebar"] [data-baseweb="tag"] div,
+[data-testid="stSidebar"] [data-baseweb="tag"] p { color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; fill: #FFFFFF !important; opacity: 1 !important; }
+[data-testid="stSidebar"] [data-baseweb="select"] > div:first-child { background: #FFFFFF !important; border: none !important;
+  border-radius: 8px; box-shadow: none !important; }
 [data-testid="stSidebar"] [data-baseweb="select"] > div:focus-within,
-[data-testid="stSidebar"] [data-baseweb="input"]:focus-within { border-color: #0B3553 !important; box-shadow: 0 0 0 1px #0B3553 !important; }
+[data-testid="stSidebar"] [data-baseweb="select"] input,
+[data-testid="stSidebar"] [data-baseweb="input"]:focus-within { border: none !important; box-shadow: none !important; outline: none !important; }
+[data-baseweb="menu"] { border: none !important; box-shadow: 0 6px 18px rgba(0, 0, 0, .18) !important; border-radius: 8px !important; }
 [data-baseweb="menu"] [aria-selected="true"] { background-color: rgba(11,53,83,.12) !important; }
+
+/* dropdown filter: tanpa border dan tanpa garis fokus di semua elemen dalamnya */
+[data-testid="stSidebar"] [data-testid="stMultiSelect"] *:not([data-baseweb="tag"]) { border: none !important; outline: none !important; box-shadow: none !important; }
+[data-testid="stSidebar"] [data-testid="stMultiSelect"] [data-baseweb="input"] { border: none !important; }
 
 /* tombol filter: netral (putih, garis abu), ikon saja */
 .st-key-btn_filter button { background: #FFFFFF !important; border: 1px solid #D5DBE3 !important; color: #1F2A37 !important;
   border-radius: 8px; min-height: 2.5rem; box-shadow: none !important; }
 .st-key-btn_filter button:hover { background: #EBEEF3 !important; }
 
-/* panel filter: navy transparan */
+/* panel filter: navy transparan (seperti sebelumnya), tanpa border */
 .st-key-panel_filter_buka { background: rgba(11,53,83,.07); border: 1px solid rgba(11,53,83,.22); border-radius: 10px;
   padding: 10px 10px 4px; margin: 10px 0 6px; }
 .st-key-panel_filter_buka label p { color: #0B3553 !important; }
 .filter-judul { color: #0B3553 !important; font-weight: 700; font-size: .9rem; margin: 2px 0 8px 2px; }
+
+/* teks pada tag pilihan (mis. 2026 ×) selalu putih */
 
 /* tooltip tombol filter: navy transparan */
 [data-testid="stTooltipContent"], [role="tooltip"] { background: rgba(11,53,83,.9) !important; color: #FFFFFF !important; border-radius: 6px; }
@@ -838,16 +905,6 @@ button[data-baseweb="tab"][aria-selected="true"] p {
   .st-key-kartu_komposisi, .st-key-kartu_volume { margin-bottom: 14px; }
 }
 
-/* tombol pin sidebar */
-.st-key-sidebar_pinned { display: none !important; }
-.st-key-btn_pin button { background: #FFFFFF !important; border: 1px solid #D5DBE3 !important; color: #1F2A37 !important;
-  border-radius: 8px; min-height: 2.4rem; box-shadow: none !important; }
-.st-key-btn_pin button:hover { background: #EBEEF3 !important; }
-[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) .st-key-btn_pin { width: 44px !important; margin: 0 auto 12px; }
-[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) .st-key-btn_pin button {
-  width: 44px !important; min-height: 44px; height: 44px; margin: 0 auto; padding: 0 !important;
-  display: flex !important; align-items: center !important; justify-content: center !important; }
-[data-testid="stSidebar"]:not(:is(:hover, :has(.st-key-sidebar_pinned))) .st-key-btn_pin button p { display: none !important; }
 </style>
 """
 
@@ -1115,3 +1172,12 @@ def warnai_status(df: pd.DataFrame):
     return sty.format(lambda v: f"{v:,.0f}".replace(",", ".") if pd.notna(v) and float(v).is_integer()
                       else (f"{v:,.1f}".replace(",", "X").replace(".", ",").replace("X", ".") if pd.notna(v) else "-"),
                       subset=angka)
+
+
+def menu_mobile() -> str:
+    """Navbar mobile: tombol burger (membuka sidebar lewat <details>) dan judul aplikasi.
+    Ditampilkan hanya di layar kecil lewat CSS (.m-topbar). Tanpa spasi kosong di awal baris agar tidak jadi blok kode."""
+    burger = ('<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" '
+              'stroke-width="2.2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>')
+    return ('<div class="m-topbar"><details class="m-menu"><summary aria-label="Buka menu">' + burger +
+            '</summary></details><div class="m-judul">Tracking Pengadaan</div></div>')
