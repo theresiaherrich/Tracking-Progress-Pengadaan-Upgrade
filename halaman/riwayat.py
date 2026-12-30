@@ -49,7 +49,7 @@ def tampilkan(ctx: KonteksAplikasi):
         gab = d[["pengadaan", "kolom", "sebelum", "sesudah", "cara", "id_pengadaan"]].astype(str).agg(" ".join, axis=1)
         d = d[gab.str.lower().str.contains(cari_rw.strip().lower(), regex=False)]
 
-    T.judul("Ringkasan per orang", "#4338CA")
+    kt = T.kartu_judul("Ringkasan per orang", "#4338CA", "per_orang")
     per = d.groupby("nama").agg(**{
         "Jumlah catatan": ("id", "count"),
         "Pengadaan disentuh": ("id_pengadaan", "nunique"),
@@ -58,16 +58,16 @@ def tampilkan(ctx: KonteksAplikasi):
         "Hapus": ("aksi", lambda x: int(x.str.startswith("Hapus").sum())),
         "Terakhir update": ("waktu", "max"),
     }).sort_values("Terakhir update", ascending=False).reset_index().rename(columns={"nama": "Nama"})
-    st.dataframe(per, hide_index=True, use_container_width=True)
+    kt.dataframe(per, hide_index=True, use_container_width=True)
 
-    T.judul(f"Detail perubahan ({len(d)} catatan)", "#2563EB")
+    kt = T.kartu_judul(f"Detail perubahan ({len(d)} catatan)", "#2563EB", "detail_riwayat")
     tampil = d.drop(columns=["tanggal", "id"]).copy()
     tampil["aksi"] = tampil["aksi"].map(lambda a: {"Tambah": "Tambah", "Ubah": "Ubah", "Hapus": "Hapus",
                                                     "Hapus semua": "Hapus semua",
                                                     "Ganti DRP": "Ganti DRP"}.get(a, a))
-    st.dataframe(tampil.rename(columns=LABEL_RIWAYAT), hide_index=True, use_container_width=True, height=520,
+    kt.dataframe(tampil.rename(columns=LABEL_RIWAYAT), hide_index=True, use_container_width=True, height=520,
                  column_config={"ID": st.column_config.NumberColumn(format="%d")})
     buf = io.BytesIO()
     d.drop(columns=["tanggal"]).rename(columns=LABEL_RIWAYAT).to_excel(buf, index=False, sheet_name="Riwayat")
-    st.download_button("Download riwayat (sesuai filter)", buf.getvalue(),
+    kt.download_button("Download riwayat (sesuai filter)", buf.getvalue(),
                        file_name=f"Riwayat_Update_{date.today():%Y%m%d}.xlsx")

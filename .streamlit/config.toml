@@ -4,3 +4,6 @@ primaryColor = "#134A6E"
 backgroundColor = "#F3F6F9"
 secondaryBackgroundColor = "#EDF2F7"
 textColor = "#0F2F45"
+
+[server]
+enableStaticServing = true

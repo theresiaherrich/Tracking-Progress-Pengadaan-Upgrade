@@ -1,14 +1,12 @@
 """Halaman: Tracking (daftar data, tambah/ubah, dan upload/download)."""
-import pandas as pd
 import streamlit as st
 
-from bersama import KOLOM_RINGKAS, KonteksAplikasi, data_berubah, kosongkan_teks, versi_data
+from bersama import KOLOM_RINGKAS, KonteksAplikasi
 import db
 from halaman import form_pengadaan, upload_download
 import konfigurasi as K
-import olah
-import sumber_excel as S
 import tampilan as T
+from tabel_kelola import Kolom, tabel_kelola
 
 
 def kolom_lengkap():
@@ -17,140 +15,70 @@ def kolom_lengkap():
     return ["id"] + ks[:i] + ["persen", "status"] + ks[i:] + ["hari", "target_hari", "diubah_oleh", "diubah_pada"]
 
 
-def siapkan_editor(df, kolom):
-    d = df[kolom].copy()
-    for k in kolom:
-        if K.TIPE.get(k) == "date":
-            d[k] = pd.to_datetime(d[k], errors="coerce").dt.date
-        elif K.TIPE.get(k) in ("num",):
-            d[k] = pd.to_numeric(d[k], errors="coerce")
-        elif K.TIPE.get(k) == "int":
-            d[k] = pd.to_numeric(d[k], errors="coerce").astype("Int64")
-        elif k == "status":
-            d[k] = d[k].map(T.label_status)
-        elif K.TIPE.get(k) == "text" and k not in ("diubah_oleh", "diubah_pada"):
-            d[k] = d[k].fillna("").astype(str)  # supaya sel kosong tidak tampil "None"
-    return d.reset_index(drop=True)
+_PILIHAN_TRACKING = {
+    "kategori": K.KATEGORI, "metode": K.METODE, "genco": K.GENCO, "pic_rks": K.PIC_RKS,
+    "pic_pengadaan": K.PIC_PENGADAAN, "status_rks": K.STATUS_RKS, "tahapan": K.SEMUA_TAHAPAN,
+}
+_FILTER_TRACKING = {"tahun", "kategori", "metode", "genco", "pic_rks", "pic_pengadaan", "status_rks", "tahapan"}
+_AREA_TRACKING = {"nomor_kontrak", "mitra_pemasok", "pekerjaan", "keterangan_rks", "keterangan_pengadaan"}
 
 
-def konfigurasi_kolom(df):
-    def opsi(dasar, kol):
-        ada = [x for x in df[kol].dropna().unique().tolist()] if kol in df else []
-        return list(dict.fromkeys(dasar + sorted(map(str, ada))))
-
-    cc = {}
-    for k in df.columns:
-        lab = K.LABEL.get(k, k)
-        tipe = K.TIPE.get(k)
+def kolom_tracking(kunci_kolom: list[str]) -> list[Kolom]:
+    """Kolom tabel Tracking (Ringkas / Lengkap). Kolom hitungan (status, %, hari) hanya dibaca."""
+    kol = []
+    for k in kunci_kolom:
         if k == "id":
-            cc[k] = st.column_config.NumberColumn("ID", disabled=True, width="small")
+            kol.append(Kolom("id", "ID", tipe="id", lebar=80))
         elif k == "persen":
-            cc[k] = st.column_config.ProgressColumn(lab, min_value=0, max_value=1, format="percent", width="small")
-        elif k in ("status", "hari", "target_hari", "diubah_oleh", "diubah_pada"):
-            cc[k] = st.column_config.Column(lab, disabled=True)
-        elif k == "metode":
-            cc[k] = st.column_config.SelectboxColumn(lab, options=opsi(K.METODE, k))
-        elif k == "kategori":
-            cc[k] = st.column_config.SelectboxColumn(lab, options=opsi(K.KATEGORI, k))
-        elif k == "genco":
-            cc[k] = st.column_config.SelectboxColumn(lab, options=opsi(K.GENCO, k))
-        elif k == "pic_rks":
-            cc[k] = st.column_config.SelectboxColumn(lab, options=opsi(K.PIC_RKS, k))
-        elif k == "pic_pengadaan":
-            cc[k] = st.column_config.SelectboxColumn(lab, options=opsi(K.PIC_PENGADAAN, k))
-        elif k == "status_rks":
-            cc[k] = st.column_config.SelectboxColumn(lab, options=opsi(K.STATUS_RKS, k))
-        elif k == "tahapan":
-            cc[k] = st.column_config.SelectboxColumn(lab, options=opsi(K.SEMUA_TAHAPAN, k), width="medium")
-        elif tipe == "date":
-            cc[k] = st.column_config.DateColumn(lab, format="DD MMM YYYY")
-        elif tipe == "num":
-            cc[k] = st.column_config.NumberColumn(lab, format="localized")
-        elif tipe == "int":
-            cc[k] = st.column_config.NumberColumn(lab, format="%d", step=1)
+            kol.append(Kolom("persen", K.LABEL["persen"], tipe="persen", lebar=120))
+        elif k == "status":
+            kol.append(Kolom("status", K.LABEL["status"], tipe="status", filter=True, lebar=150))
+        elif k in ("hari", "target_hari"):
+            kol.append(Kolom(k, K.LABEL.get(k, k), tipe="int"))
+        elif k in ("diubah_oleh", "diubah_pada"):
+            kol.append(Kolom(k, K.LABEL.get(k, k)))
         else:
-            cc[k] = st.column_config.TextColumn(lab)
-    return cc
+            tipe = K.TIPE.get(k, "text")
+            kol.append(Kolom(k, K.LABEL.get(k, k), tipe="area" if k in _AREA_TRACKING else tipe,
+                             pilihan=_PILIHAN_TRACKING.get(k), ubah=True,
+                             filter=k in _FILTER_TRACKING,
+                             lebar=220 if k == "tahapan" else None))
+    return kol
 
 
-def bandingkan(asli: pd.DataFrame, baru: pd.DataFrame):
-    """-> (baris_baru, perubahan{id:{}}, id_dihapus)"""
-    bisa = [k for k in baru.columns if k in K.TIPE and k not in ("diubah_oleh", "diubah_pada")]
-    tambah, ubah = [], {}
-    id_asli = set(asli["id"].dropna().astype(int))
-    id_baru = set()
-    lama = asli.set_index("id")
-    for r in baru.to_dict("records"):
-        id_ = r.get("id")
-        if id_ is None or pd.isna(id_):
-            if any(not olah.kosong(r.get(k)) for k in bisa):
-                tambah.append({k: r.get(k) for k in bisa})
-            continue
-        id_ = int(id_)
-        id_baru.add(id_)
-        beda = {}
-        for k in bisa:
-            a, b = lama.at[id_, k], r.get(k)
-            if not S._sama(olah.rapikan_baris({k: a}).get(k), olah.rapikan_baris({k: b}).get(k)):
-                beda[k] = b
-        if beda:
-            ubah[id_] = beda
-    return tambah, ubah, sorted(id_asli - id_baru)
+def _awal_tambah(nama_tab, ctx: KonteksAplikasi) -> dict:
+    """Nilai awal data baru sesuai tab yang sedang dibuka (sama seperti sebelumnya)."""
+    r = {}
+    if nama_tab in K.METODE:
+        r["metode"], r["kategori"] = nama_tab, "Molekul"
+    elif nama_tab in K.KATEGORI:
+        r["kategori"] = nama_tab
+    else:
+        r["kategori"] = "Molekul"
+    if len(ctx.pilih_tahun) == 1:
+        r["tahun"] = ctx.pilih_tahun[0]
+    return r
 
 
 def tampilkan_tracking(ctx: KonteksAplikasi):
     df = ctx.df
     bisa_edit = ctx.bisa_edit
     T.banner("Tracking Progress Pengadaan",
-             f"Filter: {ctx.label_filter} · Klik sel untuk mengubah, lalu tekan Simpan perubahan. "
-             "Tambah baris di bawah tabel; hapus baris dengan mencentang kotak di kiri lalu pilih hapus baris."
+             f"Filter: {ctx.label_filter} · Klik baris untuk memilih, lalu Ubah atau Hapus. Tambah data dengan tombol Tambah."
              if bisa_edit else f"Filter: {ctx.label_filter} · Mode lihat saja", "biru")
     st.caption("Status: " + " · ".join(T.label_status(s) for s in K.STATUS_URUT))
     mode = st.segmented_control("Tampilan kolom", ["Ringkas", "Lengkap"], default="Ringkas")
-    kolom = KOLOM_RINGKAS if mode != "Lengkap" else kolom_lengkap()
-    nama_tab = ["Semua"] + [n for n, _ in K.TAB]
-    tabs = st.tabs([f"{n} ({len(df) if n == 'Semua' else int(dict(K.TAB)[n](df).sum()) if not df.empty else 0})"
-                    for n in nama_tab])
-    for nama, tab in zip(nama_tab, tabs):
-        with tab:
-            bagian = df if nama == "Semua" or df.empty else df[dict(K.TAB)[nama](df)]
-            bagian = bagian.sort_values(["tahun", "tanggal_nodin_rks", "id"], ascending=[False, False, False],
-                                        na_position="last")
-            asli = siapkan_editor(bagian, kolom)
-            kunci = f"ed_{nama}_{mode}_{versi_data()}"
-            if not bisa_edit:
-                lihat = kosongkan_teks(asli.drop(columns=["id"], errors="ignore"))
-                st.dataframe(lihat, column_config=konfigurasi_kolom(asli),
-                             hide_index=True, use_container_width=True, height=560)
-                continue
-            hasil = st.data_editor(asli, key=kunci, column_config=konfigurasi_kolom(asli), hide_index=True,
-                                   num_rows="dynamic", use_container_width=True, height=560)
-            tambah, ubah, hapus = bandingkan(asli, hasil)
-            if tambah or ubah or hapus:
-                # baris baru dari tab metode tertentu: isi metode/kategori otomatis
-                for r in tambah:
-                    if nama in K.METODE:
-                        r.setdefault("metode", nama)
-                        r["metode"] = r.get("metode") or nama
-                        r["kategori"] = r.get("kategori") or "Molekul"
-                    elif nama in K.KATEGORI:
-                        r["kategori"] = nama
-                    else:
-                        r["kategori"] = r.get("kategori") or "Molekul"
-                    r["tahun"] = r.get("tahun") or (ctx.pilih_tahun[0] if len(ctx.pilih_tahun) == 1 else None)
-                st.info(f"Perubahan belum disimpan: **{len(tambah)}** baris baru, **{len(ubah)}** baris diubah, "
-                        f"**{len(hapus)}** baris dihapus.")
-                c1, c2 = st.columns([1, 4])
-                if c1.button("Simpan perubahan", key=f"simpan_{kunci}", type="primary"):
-                    db.tambah(ctx.engine, tambah, ctx.nama, f"Tabel ({nama})")
-                    db.ubah(ctx.engine, ubah, ctx.nama, f"Tabel ({nama})")
-                    db.hapus(ctx.engine, hapus, ctx.nama, f"Tabel ({nama})")
-                    data_berubah()
-                    st.toast("Tersimpan")
-                    st.rerun()
-                if c2.button("Batalkan", key=f"batal_{kunci}"):
-                    data_berubah()
-                    st.rerun()
+    kolom_kunci = KOLOM_RINGKAS if mode != "Lengkap" else kolom_lengkap()
+    tab = [("Semua", None)] + list(K.TAB)
+    urut = df.sort_values(["tahun", "tanggal_nodin_rks", "id"], ascending=[False, False, False],
+                          na_position="last") if not df.empty else df
+    cara = "Tabel Tracking"
+    tabel_kelola(urut, kolom_tracking(kolom_kunci), kunci=f"tracking_{mode}", judul="Daftar Pengadaan",
+                 bisa_edit=bisa_edit, tab=tab,
+                 ubah=(lambda p: db.ubah(ctx.engine, p, ctx.nama, cara)),
+                 hapus=(lambda ids: db.hapus(ctx.engine, ids, ctx.nama, cara)),
+                 tambah=(lambda baris: db.tambah(ctx.engine, [baris], ctx.nama, cara)),
+                 tambah_awal=(lambda nama_tab: _awal_tambah(nama_tab, ctx)))
 
 
 def tampilkan(ctx: KonteksAplikasi):

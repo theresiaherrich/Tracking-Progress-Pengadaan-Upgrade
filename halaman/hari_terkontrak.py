@@ -68,8 +68,9 @@ def _tampil_semester(data: pd.DataFrame, tahun, sm):
         (m0, d0), (m1, d1), i_cut = KJ.SEMESTER[sm]
         ket = f"Terkontrak {date(tahun, m0, d0):%d/%m/%Y} – {date(tahun, m1, d1):%d/%m/%Y}; cut off Nodin RKS: " + \
               "; ".join(f"{n} {date(tahun, *cut[i_cut - 3]):%d/%m/%Y}" for n, _, _, *cut in KJ.KELOMPOK)
-    T.judul(f"Rekap {sm} {tahun}", "#DC2626")
-    st.caption(ket)
+    tag = sm.lower().replace(" ", "_")  # key unik per tab semester
+    kt = T.kartu_judul(f"Rekap {sm} {tahun}", "#DC2626", f"rekap_{tag}")
+    kt.caption(ket)
     tampil_r = r.copy()
     for k in ("Hari Target", "Tercepat", "Terlama"):
         tampil_r[k] = tampil_r[k].map(lambda v: "-" if v is None or pd.isna(v) else f"{v:.0f}")
@@ -77,23 +78,24 @@ def _tampil_semester(data: pd.DataFrame, tahun, sm):
     for k in ("Sesuai Target", "% Pencapaian"):
         tampil_r[k] = tampil_r[k].map(_fmt_persen)
     tampil_r["Jumlah Terkontrak"] = tampil_r["Jumlah Terkontrak"].astype(int)
-    st.dataframe(tampil_r.style.apply(lambda baris: ["font-weight:700;background-color:#FEE2E2" if baris.name == len(r) - 1
+    kt.dataframe(tampil_r.style.apply(lambda baris: ["font-weight:700;background-color:#FEE2E2" if baris.name == len(r) - 1
                                                      else "" for _ in baris], axis=1),
                  hide_index=True, use_container_width=True)
 
     if not d.empty:
         g = r.iloc[:-1].dropna(subset=["Hari Rata-rata Terkontrak"])
         if not g.empty:
+            kg = T.kartu_judul("Hari rata-rata terkontrak per metode", "#DC2626", f"grafik_hari_{tag}")
             dasar = alt.Chart(g).encode(y=alt.Y("Metode Pengadaan:N", title=None, sort=None,
                                                 axis=alt.Axis(labelLimit=260)))
             bar = dasar.mark_bar(cornerRadiusEnd=6, color="#F87171").encode(
                 x=alt.X("Hari Rata-rata Terkontrak:Q", title="Hari rata-rata terkontrak"),
                 tooltip=["Metode Pengadaan", alt.Tooltip("Hari Rata-rata Terkontrak:Q", format=".1f"), "Hari Target"])
             tgt = dasar.mark_tick(color="#10261E", thickness=3, size=30).encode(x="Hari Target:Q")
-            st.altair_chart((bar + tgt).properties(height=60 * len(g) + 30), use_container_width=True)
-            st.caption("Batang = rata-rata hari terkontrak · garis hitam = target hari")
+            kg.altair_chart((bar + tgt).properties(height=60 * len(g) + 30), use_container_width=True)
+            kg.caption("Batang = rata-rata hari terkontrak · garis hitam = target hari")
 
-        T.judul(f"Daftar pengadaan yang dihitung ({len(d)})", "#7C3AED")
+        kt = T.kartu_judul(f"Daftar pengadaan yang dihitung ({len(d)})", "#7C3AED", f"daftar_hari_{tag}")
         tampil = d[["Semester", "Kelompok", "metode", "pltu", "genco", "jenis_biomassa", "mitra_pemasok", "nomor_nodin_rks",
                     "tgl_nodin", "tgl_kontrak", "Hari Terkontrak", "Target", "pic_pengadaan"]].rename(columns={
             "metode": "Metode", "pltu": "PLTU", "genco": "Genco", "jenis_biomassa": "Jenis Biomassa",
@@ -102,13 +104,13 @@ def _tampil_semester(data: pd.DataFrame, tahun, sm):
         if sm != "Gabungan":
             tampil = tampil.drop(columns=["Semester"])
         tampil = tampil.sort_values(["Kelompok", "Hari Terkontrak"])
-        st.dataframe(tampil.style.apply(lambda col: ["background-color:#FEE2E2" if h > t else "background-color:#DCFCE7"
+        kt.dataframe(tampil.style.apply(lambda col: ["background-color:#FEE2E2" if h > t else "background-color:#DCFCE7"
                                                      for h, t in zip(tampil["Hari Terkontrak"], tampil["Target"])],
                                         subset=["Hari Terkontrak"]),
                      hide_index=True, use_container_width=True, height=420,
                      column_config={"Tgl Nodin RKS": st.column_config.DateColumn(format="DD/MM/YYYY"),
                                     "Tgl Terkontrak": st.column_config.DateColumn(format="DD/MM/YYYY")})
-        st.caption("sesuai target · melebihi target")
+        kt.caption("sesuai target · melebihi target")
     else:
         st.info("Belum ada pengadaan Molekul yang terkontrak pada periode ini.")
 

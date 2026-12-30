@@ -11,7 +11,8 @@ Bisa dibuka dari banyak laptop sekaligus (pakai password), data tersimpan di dat
 | `app.py` | Titik masuk website (login, sidebar, filter, dan navigasi antar halaman) |
 | `bersama.py` | Fungsi & konstanta bersama (konteks aplikasi, secrets/login, cache database, filter data, helper format) |
 | `halaman/ringkasan.py` | Halaman Ringkasan & pop-up rincian kartu |
-| `halaman/tracking.py` | Halaman Tracking (tabel yang bisa diedit & navigasi ke form / upload-download) |
+| `halaman/tracking.py` | Halaman Tracking (tabel daftar pengadaan & navigasi ke form / upload-download) |
+| `tabel_kelola.py` | **Tabel bersama** untuk semua tabel yang bisa diedit (cari, filter, tab status, pilih baris, Tambah / Ubah langsung di tabel / Hapus). Ubah tampilan tabel di sini. |
 | `halaman/form_pengadaan.py` | Bagian Tambah / Ubah satu data pengadaan (form) |
 | `halaman/upload_download.py` | Bagian Upload & Download Excel |
 | `halaman/pic.py` | Halaman Per PIC |
@@ -58,7 +59,7 @@ Tabel tidak perlu dibuat manual — website akan membuatnya otomatis saat pertam
 1. Buka GitHub → **New repository** → nama `Tracking-Pengadaan-Biomassa` → pilih **Private** → **Create repository**.
 2. Klik **uploading an existing file** → tarik (drag) semua file dan folder dari zip ini:
    `app.py`, `bersama.py`, folder `halaman/`, `db.py`, `drp.py`, `ekspor.py`, `kinerja.py`,
-   `konfigurasi.py`, `olah.py`, `sumber_excel.py`, `tampilan.py`,
+   `konfigurasi.py`, `olah.py`, `sumber_excel.py`, `tabel_kelola.py`, `tampilan.py`,
    `requirements.txt`, `README.md`, `.gitignore` → **Commit changes**.
 3. File tema: klik **Add file → Create new file**, ketik nama `.streamlit/config.toml`
    (garis miring otomatis membuat folder), lalu salin isi file `config.toml` dari folder `.streamlit` di zip → **Commit changes**.
@@ -96,9 +97,15 @@ Tabel tidak perlu dibuat manual — website akan membuatnya otomatis saat pertam
 
 ## Cara pakai sehari-hari
 
-- **📋 Tracking**: tabel seperti Excel, dibagi per tab metode (Tender Terbuka, Tender Terbatas, Penunjukan Langsung,
-  Pengadaan Langsung, Non Molekul, Beyond kWh). Klik sel → ubah → **💾 Simpan perubahan**.
-  Baris baru bisa ditambah di bagian paling bawah tabel.
+- **📋 Tracking**: tabel daftar pengadaan, dibagi per tab status/metode (Tender Terbuka, Tender Terbatas, Penunjukan Langsung,
+  Pengadaan Langsung, Non Molekul, Beyond kWh). Semua tabel yang bisa diedit punya cara pakai yang sama:
+  - **Cari**: kotak di kanan atas (mencari di semua kolom teks).
+  - **Filter**: tombol Filter untuk menyaring per kolom (status, metode, PIC, genco, dst).
+  - **Pilih**: klik satu baris (Ctrl/Shift untuk lebih dari satu).
+  - **Ubah**: masuk mode ubah, lalu sel bisa langsung diedit di tabel. Tekan **Simpan** atau **Batal**.
+    Di mode ubah, centang kolom **Hapus** untuk menghapus baris, lalu tekan **Hapus**.
+  - **Tambah**: form isian untuk data baru. **Hapus** di mode biasa: pilih baris, lalu minta konfirmasi.
+  - Tabel bisa di-scroll; semua data tampil dalam satu tabel.
 - **✏️ Tambah / Ubah**: form satu per satu, pilihan tahapan menyesuaikan metode pengadaan.
 - **🕘 Riwayat Update**: semua perubahan tercatat otomatis — siapa (nama saat login), kapan (WIB), lewat apa
   (tabel/form/upload Excel), kolom apa, nilai sebelum → sesudah. Bisa difilter per nama/tanggal dan di-download.

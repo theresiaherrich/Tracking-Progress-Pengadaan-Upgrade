@@ -9,17 +9,23 @@ import re
 import pandas as pd
 import streamlit as st
 
+import aset
 import konfigurasi as K
 
 # ---------------------------------------------------------------------------
 # Logo & latar (isi alamat file di folder static, atau biarkan None = blank)
 # ---------------------------------------------------------------------------
-LOGO_HERO_URL = None       # logo di hero header Ringkasan (None = kotak kosong dashed)
-BG_HERO_URL = None         # gambar latar hero Ringkasan (None = slot latar kosong navy)
-LOGO_BANNER_URL = None     # logo di banner halaman lain (None = kotak kosong dashed)
-BG_BANNER_URL = None       # gambar latar header halaman lain (None = latar navy kosong)
-BG_LOGIN_URL = None        # gambar latar halaman login (None = latar navy kosong)
-LOGO_LOGIN_URL = None      # logo di kartu login (None = kotak kosong dashed)
+# File di folder static/ (dilayani Streamlit lewat app/static/...)
+# Gambar disimpan di aset.py (base64), jadi tampil tanpa perlu folder static. None = kosong (placeholder)
+LOGO_HERO_URL = aset.LOGO_URI      # logo di header Dashboard
+BG_HERO_URL = aset.HEADER_URI      # gambar latar header Dashboard
+LOGO_BANNER_URL = aset.LOGO_URI    # logo di header halaman lain
+BG_BANNER_URL = aset.HEADER_URI    # gambar latar header halaman lain
+BG_LOGIN_URL = aset.HEADER_URI     # gambar latar halaman login
+LOGO_LOGIN_URL = aset.LOGO_URI     # logo di kartu login
+
+# Kecerahan gambar header: 0 = gambar terang penuh, 1 = gelap pekat. Naikkan kalau ingin lebih gelap.
+BG_HEADER_GELAP = 0.55
 
 # Token warna utama (selaras referensi PT PLN EPI — Monitoring Pasokan Bioenergi)
 PALET = {
@@ -385,18 +391,21 @@ html, body, [class*="css"], .stMarkdown, .stText, button, input, textarea, selec
   min-width: 0;
 }
 .hero-logo-kosong, .hero-logo-img {
-  width: 44px;
-  height: 44px;
+  width: 52px;
+  height: 52px;
   border-radius: 10px;
   flex-shrink: 0;
+  box-sizing: border-box;
 }
 .hero-logo-kosong {
   background: rgba(255, 255, 255, .08);
   border: 1.5px dashed rgba(255, 255, 255, .48);
 }
 .hero-logo-img {
-  object-fit: contain;
-  background: rgba(255, 255, 255, .10);
+  object-fit: contain;            /* logo utuh di dalam kotak, tidak ditarik */
+  background: #FFF31E;
+  padding: 6px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .18);
 }
 .hero-org { font-size: 15px; font-weight: 700; color: #FFFFFF; line-height: 1.25; }
 .hero-suborg { font-size: 13px; color: #C7DCEB; line-height: 1.3; margin-top: 1px; }
@@ -474,10 +483,11 @@ html, body, [class*="css"], .stMarkdown, .stText, button, input, textarea, selec
   padding: 3.6rem var(--gutter) 1.5rem;
 }
 .bx-logo-kosong, .bx-logo-img {
-  width: 46px;
-  height: 46px;
+  width: 52px;
+  height: 52px;
   border-radius: 10px;
   flex-shrink: 0;
+  box-sizing: border-box;
 }
 .bx-logo-kosong {
   background: rgba(255, 255, 255, .07);
@@ -485,7 +495,9 @@ html, body, [class*="css"], .stMarkdown, .stText, button, input, textarea, selec
 }
 .bx-logo-img {
   object-fit: contain;
-  background: rgba(255, 255, 255, .08);
+  background: #FFF31E;
+  padding: 6px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .18);
 }
 .bx-teks { min-width: 0; flex: 1; }
 .bx-eyebrow {
@@ -719,9 +731,9 @@ button[data-baseweb="tab"][aria-selected="true"] p {
   background: linear-gradient(120deg, #0D3550 0%, #134A6E 100%); color: #FFFFFF;
   border-radius: 16px 16px 0 0;
 }
-.login-logo-kosong, .login-logo-img { width: 50px; height: 50px; border-radius: 10px; flex-shrink: 0; }
+.login-logo-kosong, .login-logo-img { width: 56px; height: 56px; border-radius: 12px; flex-shrink: 0; box-sizing: border-box; }
 .login-logo-kosong { background: rgba(255, 255, 255, .08); border: 1.5px dashed rgba(255, 255, 255, .5); }
-.login-logo-img { object-fit: contain; background: rgba(255, 255, 255, .10); }
+.login-logo-img { object-fit: contain; background: #FFF31E; padding: 7px; box-shadow: 0 2px 8px rgba(0, 0, 0, .18); }
 .login-head-org { font-size: 16px; font-weight: 800; line-height: 1.25; }
 .login-head-sub { font-size: 13.5px; color: #C7DCEB; margin-top: 2px; }
 .login-strip { display: flex; height: 4px; }
@@ -734,17 +746,33 @@ button[data-baseweb="tab"][aria-selected="true"] p {
 .login-ket { font-size: 14px; color: #5B6B76; margin: 6px 26px 18px; }
 .st-key-login_isi { padding: 0 26px 22px !important; gap: 0 !important; }
 .st-key-login_isi [data-testid="stForm"] { border: none !important; padding: 0 !important; }
+.st-key-login_isi [data-testid="InputInstructions"], .st-key-login_isi [data-testid="stTextInputInstructions"] { display: none !important; }
 .st-key-login_isi label p { font-weight: 700 !important; color: #0F2F45 !important; font-size: 14px !important; }
-.st-key-login_isi input {
+/* border hanya di pembungkus input (bukan di input & pembungkus sekaligus, supaya tidak ganda) */
+.st-key-login_isi [data-testid="stTextInputRootElement"] {
   background-color: #EEF4FB !important; border: 1.5px solid #B9CCDD !important; border-radius: 10px !important;
+  box-shadow: none !important; overflow: hidden;
+}
+.st-key-login_isi [data-testid="stTextInputRootElement"]:focus-within { border-color: #134A6E !important; box-shadow: 0 0 0 3px rgba(19, 74, 110, .18) !important; }
+.st-key-login_isi [data-testid="stTextInputRootElement"] button {
+  border: none !important; border-left: 1px solid #B9CCDD !important; background: transparent !important; border-radius: 0 !important;
+  box-shadow: none !important;
+}
+.st-key-login_isi [data-testid="stTextInputField"] {
+  background-color: transparent !important; border: none !important; border-radius: 0 !important; box-shadow: none !important;
   padding: 10px 14px 10px 40px !important; height: 46px; color: #0F2F45 !important;
-  background-repeat: no-repeat !important; background-position: 13px center !important;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23134A6E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='8' r='4'/><path d='M4 21a8 8 0 0 1 16 0'/></svg>") !important;
 }
-.st-key-login_isi input[type="password"] {
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23134A6E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='4' y='11' width='16' height='10' rx='2'/><path d='M8 11V7a4 4 0 0 1 8 0v4'/></svg>") !important;
+/* ikon di pembungkus (bukan di input), supaya tetap tampil saat kolom diisi */
+.st-key-login_isi [data-testid="stTextInputRootElement"] { position: relative; }
+.st-key-login_isi [data-testid="stTextInputRootElement"]::before {
+  content: ""; position: absolute; left: 13px; top: 50%; transform: translateY(-50%);
+  width: 18px; height: 18px; pointer-events: none; z-index: 1; background-repeat: no-repeat; background-size: 18px 18px;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23134A6E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='8' r='4'/><path d='M4 21a8 8 0 0 1 16 0'/></svg>");
 }
-.st-key-login_isi input:focus { border-color: #134A6E !important; box-shadow: 0 0 0 3px rgba(19, 74, 110, .18) !important; }
+.st-key-login_isi [data-testid="stTextInputRootElement"]:has(input[type="password"])::before {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23134A6E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='4' y='11' width='16' height='10' rx='2'/><path d='M8 11V7a4 4 0 0 1 8 0v4'/></svg>");
+}
+
 .st-key-login_isi [data-testid="stFormSubmitButton"] button {
   width: 100%; height: 50px; border-radius: 12px; border: none !important;
   background: #134A6E !important; color: #FFFFFF !important; font-weight: 700; font-size: 16px;
@@ -765,6 +793,50 @@ button[data-baseweb="tab"][aria-selected="true"] p {
 }
 .st-key-navbar_rincian { margin-bottom: 6px; }
 .st-key-navbar_rincian button { border-radius: 8px !important; font-weight: 600 !important; }
+
+/* ------------------------------------------------------------------------- */
+/* LOADING (pengganti pop-up "Menghubungkan ke database") + sembunyikan default */
+/* ------------------------------------------------------------------------- */
+[data-testid="stStatusWidget"], [data-testid="stSpinner"] { display: none !important; }
+.app-loader {
+  position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 16px;
+  background: radial-gradient(circle at 50% 35%, #FFFFFF 0%, #F3F6F9 60%); animation: loader-masuk .25s ease-out;
+}
+@keyframes loader-masuk { from { opacity: 0; } to { opacity: 1; } }
+.app-loader-logo { width: 56px; height: 56px; border-radius: 14px; background: #134A6E;
+  display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 22px rgba(19, 74, 110, .25); }
+.app-loader-logo span { width: 22px; height: 22px; border-radius: 6px; background: #F5C518; animation: loader-denyut 1.1s ease-in-out infinite; }
+@keyframes loader-denyut { 0%, 100% { transform: scale(.85); opacity: .75; } 50% { transform: scale(1); opacity: 1; } }
+.app-loader-judul { font-size: 16px; font-weight: 800; color: #0B3553; }
+.app-loader-sub { font-size: 13px; color: #5B6B76; margin-top: -10px; }
+.app-loader-bar { width: 240px; height: 4px; border-radius: 4px; background: #DCE5EC; overflow: hidden; position: relative; }
+.app-loader-bar::after { content: ""; position: absolute; top: 0; left: 0; height: 100%; width: 38%;
+  background: linear-gradient(90deg, #134A6E, #1E90D6, #F5C518); border-radius: 4px; animation: loader-geser 1.2s ease-in-out infinite; }
+@keyframes loader-geser { 0% { transform: translateX(-100%); } 100% { transform: translateX(270%); } }
+
+/* SEMUA kartu bagian (judul + tabel/grafik di dalamnya): gaya card yang sama */
+[class*="st-key-kartu_"]:not(.st-key-kartu_rincian) {
+  background: #FFFFFF; border: 1px solid var(--pln-border); border-radius: 12px;
+  box-shadow: var(--pln-shadow-sm); padding: 14px 16px 16px; margin-bottom: 14px;
+}
+[class*="st-key-kartu_"] .judul-seksi { margin-top: 0; }
+[class*="st-key-kartu_"] [data-testid="stDataFrame"],
+[class*="st-key-kartu_"] [data-testid="stVegaLiteChart"],
+[class*="st-key-kartu_"] [data-testid="stArrowVegaLiteChart"] {
+  border: none !important; box-shadow: none !important; padding: 0 !important; background: transparent !important;
+}
+/* dua kartu sejajar di Dashboard: tinggi sama */
+/* dua card sejajar kiri-kanan dengan tinggi sama (minimal 300px, bertambah kalau isinya lebih tinggi) */
+[data-testid="stHorizontalBlock"]:has(.st-key-kartu_komposisi) { align-items: stretch !important; }
+.st-key-kartu_komposisi, .st-key-kartu_volume { height: 100%; min-height: 300px; margin-bottom: 0; }
+@media (max-width: 900px) {
+  [data-testid="stHorizontalBlock"]:has(.st-key-kartu_komposisi) { flex-wrap: wrap !important; }
+  [data-testid="stHorizontalBlock"]:has(.st-key-kartu_komposisi) > [data-testid="stColumn"] {
+    width: 100% !important; min-width: 100% !important; flex: 1 1 100% !important;
+  }
+  .st-key-kartu_komposisi, .st-key-kartu_volume { margin-bottom: 14px; }
+}
 
 /* tombol pin sidebar */
 .st-key-sidebar_pinned { display: none !important; }
@@ -800,8 +872,7 @@ def banner_hero(
     )
     if BG_HERO_URL:
         bg_layer = (
-            f'<div class="hero-bg-blank" style="background:linear-gradient(95deg,'
-            f'rgba(7,38,61,.92) 0%,rgba(12,54,85,.78) 55%,rgba(19,74,110,.62) 100%),'
+            f'<div class="hero-bg-blank" style="background:{_lapisan_gelap()},'
             f'url(\'{BG_HERO_URL}\') center/cover no-repeat;"></div>'
         )
     else:
@@ -855,22 +926,27 @@ def seksi_garis(teks: str, warna: str = "#0E9F6E"):
     )
 
 
+def _lapisan_gelap() -> str:
+    """Lapisan navy transparan di atas gambar header, untuk menurunkan kecerahan."""
+    a = BG_HEADER_GELAP
+    return f"linear-gradient(rgba(7,38,61,{a}),rgba(7,38,61,{a}))"
+
+
 def _latar_css(url: str | None) -> str:
-    """Latar navy kosong; kalau URL gambar diisi, gambar ditaruh di bawah gradasi."""
+    """Latar navy kosong; kalau URL gambar diisi, gambar ditaruh di bawah lapisan gelap."""
     gradasi = "linear-gradient(120deg,#0D3550 0%,#134A6E 62%,#1C5D85 100%)"
     return f"background:{gradasi};" if not url else (
-        f"background:linear-gradient(95deg,rgba(7,38,61,.92) 0%,rgba(12,54,85,.78) 55%,rgba(19,74,110,.62) 100%),"
-        f"url('{url}') center/cover no-repeat;")
+        f"background:{_lapisan_gelap()},url('{url}') center/cover no-repeat;")
 
 
 def login_latar():
     """Latar penuh layar untuk halaman login (kosong dulu, siap diisi gambar)."""
     if BG_LOGIN_URL:
-        latar = (f"background:linear-gradient(135deg,rgba(7,38,61,.85) 0%,rgba(19,74,110,.7) 100%),"
-                 f"url('{BG_LOGIN_URL}') center/cover no-repeat;")
+        latar = f"background:{_lapisan_gelap()},url('{BG_LOGIN_URL}') center/cover no-repeat;"
     else:
         latar = ""
-    st.markdown(f'<div class="login-latar" style="{latar}"><div class="login-latar-box"></div></div>',
+    kotak = "" if BG_LOGIN_URL else '<div class="login-latar-box"></div>'  # kotak placeholder hanya saat belum ada gambar
+    st.markdown(f'<div class="login-latar" style="{latar}">{kotak}</div>',
                 unsafe_allow_html=True)
 
 
@@ -887,6 +963,16 @@ def login_head():
         f'<div class="login-judul">Masuk ke dashboard</div>'
         f'<div class="login-ket">Masukkan password akses untuk melanjutkan.</div>',
         unsafe_allow_html=True)
+
+
+def loader_html(teks: str = "Menyiapkan dashboard…") -> str:
+    """Loading saat pertama masuk: pengganti pop-up 'menunggu database' (logo kosong + bar bergerak)."""
+    logo = (f'<img src="{LOGO_LOGIN_URL}" alt="" style="width:56px;height:56px;border-radius:14px;object-fit:contain">'
+            if LOGO_LOGIN_URL else '<div class="app-loader-logo"><span></span></div>')
+    return (f'<div class="app-loader">{logo}'
+            f'<div class="app-loader-judul">Tracking Pengadaan Biomassa</div>'
+            f'<div class="app-loader-bar"></div>'
+            f'<div class="app-loader-sub">{html.escape(teks)}</div></div>')
 
 
 def login_footer():
@@ -957,6 +1043,15 @@ def kartu_klik(daftar, kunci: str):
             if st.button(f"Rincian {lab}", key=f"kkb_{kunci}_{i}", use_container_width=True):
                 diklik = i
     return diklik
+
+
+def kartu_judul(teks: str, warna: str = "#134A6E", kunci: str = "x"):
+    """Kartu putih berisi judul bagian. Mengembalikan container: tabel/grafik ditulis lewat container ini
+    (misal kt.dataframe(...)) supaya judul & isinya berada di dalam satu card yang sama."""
+    box = st.container(key=f"kartu_{kunci}")
+    with box:
+        judul(teks, warna)
+    return box
 
 
 def judul(teks: str, warna: str = "#134A6E"):

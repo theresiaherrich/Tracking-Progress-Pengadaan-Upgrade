@@ -10,16 +10,17 @@ import db
 import drp as D
 import konfigurasi as K
 import tampilan as T
+from tabel_kelola import Kolom, tabel_kelola
 
 
-def _tabel_vol(t: pd.DataFrame, tinggi=None):
+def _tabel_vol(t: pd.DataFrame, tinggi=None, tempat=None):
     kol_vol = [k for k in t.columns if "(MT)" in k]
     cfg = {k: st.column_config.NumberColumn(format="localized") for k in kol_vol}
     for k in ("% Terkontrak", "% Terkontrak + Proses"):
         if k in t.columns:
             cfg[k] = st.column_config.ProgressColumn(k, format="percent", min_value=0, max_value=1)
     kw = {"height": tinggi} if tinggi else {}
-    st.dataframe(t, hide_index=True, use_container_width=True, column_config=cfg, **kw)
+    (tempat or st).dataframe(t, hide_index=True, use_container_width=True, column_config=cfg, **kw)
 
 
 def tampilkan(ctx: KonteksAplikasi):
@@ -67,7 +68,7 @@ def tampilkan(ctx: KonteksAplikasi):
         per_metode = rm.groupby("Metode", as_index=False)[["Paket DRP", "Vol DRP (MT)", "Vol Proses (MT)",
                                                              "Vol Terkontrak (MT)"]].sum()
         per_metode = D._tambah_persen(per_metode)
-        T.judul("Per metode pengadaan", "#B45309")
+        kt = T.kartu_judul("Per metode pengadaan", "#B45309", "drp_metode")
         panjang = per_metode.melt(id_vars="Metode", value_vars=["Vol Terkontrak (MT)", "Vol Proses (MT)", "Sisa DRP (MT)"],
                                   var_name="Bagian", value_name="Volume")
         panjang["Bagian"] = panjang["Bagian"].str.replace(" (MT)", "", regex=False)
@@ -78,10 +79,10 @@ def tampilkan(ctx: KonteksAplikasi):
                             legend=alt.Legend(orient="bottom", title=None)),
             order=alt.Order("Bagian:N", sort="descending"),
             tooltip=["Metode", "Bagian", alt.Tooltip("Volume:Q", format=",.0f")])
-        st.altair_chart(grafik.properties(height=50 * per_metode["Metode"].nunique() + 60), use_container_width=True)
-        _tabel_vol(per_metode)
-        T.judul("Per metode × genco", "#7C3AED")
-        _tabel_vol(rm)
+        kt.altair_chart(grafik.properties(height=50 * per_metode["Metode"].nunique() + 60), use_container_width=True)
+        _tabel_vol(per_metode, tempat=kt)
+        kt = T.kartu_judul("Per metode × genco", "#7C3AED", "drp_genco")
+        _tabel_vol(rm, tempat=kt)
         nm = D.ringkasan_non_molekul(drp_th, real_th)
         T.judul("Non Molekul (jasa/lainnya)", "#0D9488")
         T.kartu([("Paket DRP", nm["Paket DRP"], "#0D9488", "Non Molekul"),
@@ -110,40 +111,54 @@ def tampilkan(ctx: KonteksAplikasi):
         _tabel_vol(dl, 600)
 
 
+def _kolom_drp() -> list[Kolom]:
+    """Kolom tabel DRP. Kolom 'tahun' tidak ditampilkan karena sudah dipilih di atas."""
+    pilihan = {"kategori": ["Molekul", "Beyond kWh", "Non Molekul"], "metode": K.METODE}
+    filter_ = {"kategori", "metode", "genco", "sumber", "moda"}
+    kol = [Kolom("id", "ID", tipe="id", lebar=70)]
+    for k, lab in D.KOLOM_DRP:
+        if k == "tahun":
+            continue
+        tipe = {"int": "int", "num": "num", "date": "date"}.get(D.TIPE_DRP.get(k), "text")
+        if k in pilihan:
+            tipe = "pilih"
+        kol.append(Kolom(k, lab, tipe=tipe, pilihan=pilihan.get(k), ubah=True, filter=k in filter_,
+                         lebar=200 if k in ("jenis", "lokasi") else None))
+    return kol
+
+
 def _data_drp(ctx: KonteksAplikasi, tahun, drp_th):
     urut = {"Molekul": 0, "Beyond kWh": 1, "Non Molekul": 2}
     tampil = drp_th.assign(_u=drp_th["kategori"].map(urut).fillna(3)).sort_values(["_u", "no"])
-    tampil = tampil[[k for k, _ in D.KOLOM_DRP]].drop(columns=["tahun"]).reset_index(drop=True)
-    for k in ("kategori", "jenis", "lokasi", "genco", "sumber", "moda", "metode"):
-        tampil[k] = tampil[k].where(tampil[k].notna(), "")
-    tampil = tampil.rename(columns=D.LABEL_DRP)
+    tampil = tampil.drop(columns=["_u"]).reset_index(drop=True)
     c = st.columns([1, 1, 3])
     c[0].download_button(f"Download DRP {tahun}", D.buat_excel(drp_th), file_name=f"DRP_{tahun}.xlsx",
                          use_container_width=True, disabled=drp_th.empty)
     c[1].download_button("Template DRP kosong", D.buat_excel(drp_th.iloc[0:0]), file_name="Template_DRP.xlsx",
                          use_container_width=True)
-    cfg = {"Volume (MT)": st.column_config.NumberColumn(format="localized"),
-           "Pagu Anggaran (Rp)": st.column_config.NumberColumn(format="localized"),
-           "Waktu Kebutuhan": st.column_config.DateColumn(format="DD/MM/YYYY")}
-    if not ctx.bisa_edit:
-        st.dataframe(tampil, hide_index=True, use_container_width=True, height=560, column_config=cfg)
-        return
-    c[2].caption("Bisa diedit langsung di tabel (tambah/hapus baris juga bisa), lalu tekan Simpan DRP.")
-    cfg |= {"Kategori": st.column_config.SelectboxColumn(options=["Molekul", "Beyond kWh", "Non Molekul"]),
-            "Metode Pengadaan": st.column_config.SelectboxColumn(options=K.METODE)}
-    kunci = f"drp_ed_{tahun}_{versi_data()}"
-    hasil = st.data_editor(tampil, key=kunci, hide_index=True, use_container_width=True, height=560,
-                           num_rows="dynamic", column_config=cfg)
-    if not hasil.reset_index(drop=True).astype(str).equals(tampil.astype(str)):
-        st.info("Ada perubahan DRP yang belum disimpan.")
-        if st.button("Simpan DRP", type="primary", key="simpan_drp"):
-            balik = {lab: k for k, lab in D.KOLOM_DRP}
-            baris = [D.rapikan({balik[k]: v for k, v in r.items()}) for r in hasil.to_dict("records")]
-            baris = [r for r in baris if r.get("lokasi") or r.get("jenis") or r.get("volume")]
-            db.ganti_drp(ctx.engine, tahun, baris, ctx.nama, "Tabel DRP")
-            data_berubah()
-            st.toast("DRP tersimpan")
-            st.rerun()
+    if ctx.bisa_edit:
+        c[2].caption("Klik satu baris, lalu **Ubah** atau **Hapus**. Tambah baris dengan tombol **Tambah**.")
+
+    def _tulis(baris):  # DRP satu tahun ditulis ulang utuh, sama seperti saat upload DRP
+        db.ganti_drp(ctx.engine, tahun, [D.rapikan(r) for r in baris], ctx.nama, "Tabel DRP")
+
+    def ubah(perubahan):
+        baris = drp_th.to_dict("records")
+        for r in baris:
+            if int(r["id"]) in perubahan:
+                r.update(perubahan[int(r["id"])])
+        _tulis(baris)
+
+    def hapus(ids):
+        buang = {int(i) for i in ids}
+        _tulis([r for r in drp_th.to_dict("records") if int(r["id"]) not in buang])
+
+    def tambah(baris):
+        _tulis(drp_th.to_dict("records") + [{**baris, "tahun": int(tahun)}])
+
+    tabel_kelola(tampil, _kolom_drp(), kunci=f"drp_{tahun}", judul=f"DRP {tahun}", bisa_edit=ctx.bisa_edit,
+                 ubah=ubah if ctx.bisa_edit else None, hapus=hapus if ctx.bisa_edit else None,
+                 tambah=tambah if ctx.bisa_edit else None)
 
 
 def _update_drp(ctx: KonteksAplikasi, tahun, drp_th):

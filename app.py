@@ -12,23 +12,30 @@ from bersama import (
     ambil_engine,
     data_berubah,
     login,
-    muat_data,
+    muat_data_lengkap,
     rahasia,
     saring,
     versi_data,
 )
 from halaman import drp_realisasi, hari_terkontrak, pic, ringkasan, riwayat, tracking
 import konfigurasi as K
-import olah
 import tampilan as T
 
-VERSI_KODE = "29 Des 2026 · v27"  # dinaikkan setiap ada update kode, untuk cek apakah website sudah memakai kode terbaru
+VERSI_KODE = "30 Des 2026 · v38"  # dinaikkan setiap ada update kode, untuk cek apakah website sudah memakai kode terbaru
 
 st.set_page_config(page_title="Tracking Pengadaan Biomassa", layout="wide")
 T.pasang_gaya()
 
 if not login():
     st.stop()
+
+# loading pengganti pop-up "menunggu database": muncul sekali saat baru masuk, lalu hilang
+LOADER = st.empty()
+_baru_masuk = st.session_state.pop("baru_masuk", False)
+_pindah = st.session_state.pop("memuat", False)  # diset saat kartu Dashboard diklik
+if _baru_masuk or _pindah:
+    LOADER.markdown(T.loader_html("Menyiapkan dashboard…" if _baru_masuk else "Memuat rincian…"),
+                    unsafe_allow_html=True)
 
 NAMA = st.session_state["nama"]
 BISA_EDIT = st.session_state.get("peran", "editor") == "editor"  # False = akun lihat saja (view only)
@@ -37,11 +44,12 @@ DB_URL = rahasia("database.url")
 try:
     ENGINE = ambil_engine(DB_URL)
 except Exception as e:  # tampilkan pesan yang mudah dipahami
+    LOADER.empty()
     st.error("Gagal terhubung ke database. Cek lagi isi `[database] url` di Secrets.")
     st.exception(e)
     st.stop()
 
-DATA = olah.lengkapi(muat_data(ENGINE, versi_data()))
+DATA = muat_data_lengkap(ENGINE, versi_data())
 
 
 def _balik_filter():
@@ -166,4 +174,7 @@ CTX = KonteksAplikasi(
 if NAVIGASI.title != "Dashboard":  # halaman default punya url_path kosong, jadi cek judulnya
     st.session_state.pop("kartu_terbuka", None)
 
-NAVIGASI.run()
+try:
+    NAVIGASI.run()  # loader tetap tampil sampai halaman selesai dirender
+finally:
+    LOADER.empty()

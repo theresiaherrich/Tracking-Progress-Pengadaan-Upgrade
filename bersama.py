@@ -13,6 +13,7 @@ import pandas as pd
 import streamlit as st
 
 import db
+import olah
 import tampilan as T
 
 # ---------------------------------------------------------------------------
@@ -100,6 +101,7 @@ def login():
                     st.error("Nama wajib diisi (minimal 3 huruf) supaya tercatat di riwayat update.")
                 else:
                     st.session_state["masuk"] = True
+                    st.session_state["baru_masuk"] = True  # tampilkan loading sekali, saat pertama masuk
                     st.session_state["peran"] = peran
                     st.session_state["nama"] = " ".join(nama.split()).title() if nama.strip().islower() \
                         else " ".join(nama.split())
@@ -111,7 +113,7 @@ def login():
 # ---------------------------------------------------------------------------
 # Database & cache
 # ---------------------------------------------------------------------------
-@st.cache_resource(show_spinner="Menghubungkan ke database…")
+@st.cache_resource(show_spinner=False)
 def ambil_engine(url):
     return db.buat_engine(url)
 
@@ -119,6 +121,12 @@ def ambil_engine(url):
 @st.cache_data(ttl=60, show_spinner=False)
 def muat_data(_engine, versi):
     return db.baca_semua(_engine)
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def muat_data_lengkap(_engine, versi):
+    """Data + kolom turunan (status, %, hari). Dihitung sekali lalu disimpan di cache, bukan tiap klik."""
+    return olah.lengkapi(db.baca_semua(_engine))
 
 
 @st.cache_data(ttl=60, show_spinner=False)
@@ -138,6 +146,7 @@ def versi_data():
 def data_berubah():
     st.session_state["versi"] = versi_data() + 1
     muat_data.clear()
+    muat_data_lengkap.clear()
     muat_riwayat.clear()
     muat_drp.clear()
 
