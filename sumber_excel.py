@@ -702,6 +702,12 @@ def baca_template(isi: bytes, data_lama: pd.DataFrame):
     df = df.rename(columns=lambda c: label_ke_kunci.get(str(c).strip(), None))
     df = df[[c for c in df.columns if c is not None]]
     df = df.loc[:, ~df.columns.duplicated()]
+    # ID yang sama dobel di dalam satu file (mis. baris di-copy): hanya baris terakhir yang dipakai
+    if "id" in df.columns:
+        kunci_id = df["id"].map(olah.bilangan_bulat)  # 12, "12", 12.0 dianggap ID yang sama
+        ada_id = kunci_id.notna()
+        df = pd.concat([df[ada_id].assign(_id=kunci_id[ada_id]).drop_duplicates(subset="_id", keep="last")
+                          .drop(columns="_id"), df[~ada_id]]).sort_index()
     lama = {int(r["id"]): r for r in data_lama.to_dict("records")} if not data_lama.empty else {}
     baru, ubah = [], {}
     n = 0

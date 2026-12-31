@@ -134,19 +134,65 @@ def baca_riwayat(eng, batas: int = 5000) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=[c.name for c in riwayat.columns])
 
 
-def tambah(eng, baris: list[dict], oleh: str, cara: str = "Form") -> int:
+# Kunci identitas satu pengadaan, dipakai untuk mencegah data ganda saat upload
+KUNCI_DUPLIKAT = ("tahun", "metode", "pltu", "pekerjaan", "jenis_biomassa", "nomor_nodin_tor", "calon_penyedia")
+
+
+def _teks_kunci(v) -> str:
+    if v is None or (isinstance(v, float) and pd.isna(v)):
+        return ""
+    if isinstance(v, float) and v.is_integer():
+        v = int(v)
+    return " ".join(str(v).split()).lower()
+
+
+def kunci_duplikat(r: dict):
+    """Kunci identitas pengadaan. None kalau PLTU dan Nama Pekerjaan sama-sama kosong (tidak bisa dicek)."""
+    if not (_teks_kunci(r.get("pltu")) or _teks_kunci(r.get("pekerjaan"))):
+        return None
+    return tuple(_teks_kunci(r.get(k)) for k in KUNCI_DUPLIKAT)
+
+
+_KOLOM_ISI = [k for k, _, _, _ in K.KOLOM]
+
+
+def tambah(eng, baris: list[dict], oleh: str, cara: str = "Form", cegah_duplikat: bool = False) -> int:
+    """Tambah baris baru. Mengembalikan jumlah baris yang benar-benar masuk database.
+
+    cegah_duplikat=True (dipakai saat upload): baris yang identitasnya (KUNCI_DUPLIKAT) sudah ada di database,
+    atau dobel di dalam file yang sama, tidak dimasukkan lagi. ID selalu dibuat baru oleh database.
+    """
     if not baris:
         return 0
-    data = []
     waktu = _cap_waktu()
+    siap = []
     for r in baris:
         r = olah.rapikan_baris(r)
         if not r.get("tahun"):
             r["tahun"] = olah.tahun_otomatis(r)
-        r["diubah_oleh"] = oleh
-        r["diubah_pada"] = waktu
-        data.append(r)
+        # semua baris punya kunci yang sama (insert massal butuh ini); ID tidak pernah dari file
+        siap.append({k: r.get(k) for k in _KOLOM_ISI})
     with eng.begin() as con:
+        ada = set()
+        if cegah_duplikat:
+            kolom_kunci = [tabel.c[k] for k in KUNCI_DUPLIKAT]
+            for row in con.execute(select(*kolom_kunci)).mappings():
+                k = kunci_duplikat(dict(row))
+                if k is not None:
+                    ada.add(k)
+        data = []
+        for r in siap:
+            if cegah_duplikat:
+                k = kunci_duplikat(r)
+                if k is not None:
+                    if k in ada:
+                        continue
+                    ada.add(k)
+            r["diubah_oleh"] = oleh
+            r["diubah_pada"] = waktu
+            data.append(r)
+        if not data:
+            return 0
         ids = con.execute(insert(tabel).returning(tabel.c.id), data).scalars().all()
         _catat(con, [{"waktu": waktu, "nama": oleh, "aksi": "Tambah", "cara": cara, "id_pengadaan": i,
                       "pengadaan": _ringkas(r), "kolom": None, "sebelum": None, "sesudah": None}

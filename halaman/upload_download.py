@@ -30,10 +30,14 @@ def _isi_download(ctx: KonteksAplikasi):
     st.markdown("File Excel berisi sheet **Ringkasan**, **Rekap PIC**, satu sheet per **metode** "
                 "(mirip Excel tracking), dan sheet **Data** (bisa diedit lalu di-upload kembali).")
     c = st.columns(2)
-    c[0].download_button(f"Download sesuai filter ({len(ctx.df)} baris)", ekspor.buat_excel(ctx.df),
-                         file_name=f"Tracking_Pengadaan_{date.today():%Y%m%d}.xlsx", use_container_width=True)
-    c[1].download_button(f"Download semua data ({len(ctx.data)} baris)", ekspor.buat_excel(ctx.data),
-                         file_name=f"Tracking_Pengadaan_Semua_{date.today():%Y%m%d}.xlsx", use_container_width=True)
+    with c[0]:
+        T.tombol_unduh(f"Download sesuai filter ({len(ctx.df)} baris)", lambda: ekspor.buat_excel(ctx.df),
+                       f"Tracking_Pengadaan_{date.today():%Y%m%d}.xlsx", key="unduh_filter",
+                       nama_tombol="Download sesuai filter")
+    with c[1]:
+        T.tombol_unduh(f"Download semua data ({len(ctx.data)} baris)", lambda: ekspor.buat_excel(ctx.data),
+                       f"Tracking_Pengadaan_Semua_{date.today():%Y%m%d}.xlsx", key="unduh_semua",
+                       nama_tombol="Download semua data")
 
 
 def tampilkan_upload(ctx: KonteksAplikasi):
@@ -106,11 +110,16 @@ Bisa upload **satu atau beberapa file sekaligus**:
             if (tambah or ubah) and st.button("Simpan ke database", type="primary"):
                 with st.spinner("Menyimpan…"):
                     cara = "Upload Excel: " + ", ".join(isi)
-                    db.tambah(ctx.engine, tambah, ctx.nama, cara[:200])
+                    # cegah_duplikat: data yang sudah ada (sama identitasnya) tidak dimasukkan dua kali
+                    masuk = db.tambah(ctx.engine, tambah, ctx.nama, cara[:200], cegah_duplikat=True)
                     db.ubah(ctx.engine, ubah, ctx.nama, cara[:200])
                 data_berubah()
                 st.session_state.pop("upload_sidik", None)
-                st.success(f"Selesai! {len(tambah)} baris ditambahkan, {len(ubah)} baris diperbarui")
+                dobel = len(tambah) - masuk
+                pesan = f"Selesai! {masuk} baris ditambahkan, {len(ubah)} baris diperbarui"
+                if dobel:
+                    pesan += f", {dobel} baris dilewati karena sudah ada di database (tidak diduplikat)"
+                st.success(pesan)
             elif not (tambah or ubah):
                 st.info("Tidak ada perubahan — semua data di file sudah sama dengan database.")
 
