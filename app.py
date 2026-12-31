@@ -21,7 +21,7 @@ from halaman import drp_realisasi, hari_terkontrak, pic, ringkasan, riwayat, tra
 import konfigurasi as K
 import tampilan as T
 
-VERSI_KODE = "30 Des 2026 · v46"  # dinaikkan setiap ada update kode, untuk cek apakah website sudah memakai kode terbaru
+VERSI_KODE = "31 Des 2026 · v48"  # dinaikkan setiap ada update kode, untuk cek apakah website sudah memakai kode terbaru
 
 st.set_page_config(page_title="Tracking Pengadaan Biomassa", layout="wide")
 T.pasang_gaya()
@@ -95,7 +95,7 @@ with st.sidebar:
     # baris pencarian + tombol ikon filter. Panel filter terbuka di dalam sidebar (di bawah pencarian).
     kol_cari, kol_filter = st.columns([5, 1], vertical_alignment="center", gap="small")
     with kol_cari, st.container(key="cari"):
-        cari = st.text_input("Cari", placeholder="Cari PLTU, mitra, nomor, PIC", label_visibility="collapsed")
+        cari = st.text_input("Cari", placeholder="Cari PLTU, genco, mitra, nomor, PIC", label_visibility="collapsed")
     with kol_filter, st.container(key="btn_filter"):
         st.button("", icon=":material/filter_alt:", key="tombol_filter", on_click=_balik_filter, help="Filter data")
 
@@ -159,6 +159,7 @@ CTX = KonteksAplikasi(
 # halaman rincian kartu hanya berlaku di Dashboard: keluar dari Dashboard, tutup rincian
 if NAVIGASI.title != "Dashboard":  # halaman default punya url_path kosong, jadi cek judulnya
     st.session_state.pop("kartu_terbuka", None)
+    st.session_state.pop("notif_perlu_dicek", None)  # notifikasi Perlu Dicek muncul lagi saat kembali ke Dashboard
 
 # loading setiap pindah halaman (sidebar atau kembali), supaya pengguna tahu sedang memuat
 _halaman_skrg = NAVIGASI.title

@@ -118,23 +118,23 @@ def ambil_engine(url):
     return db.buat_engine(url)
 
 
-@st.cache_data(ttl=60, show_spinner=False)
+@st.cache_data(ttl=300, show_spinner=False)
 def muat_data(_engine, versi):
     return db.baca_semua(_engine)
 
 
-@st.cache_data(ttl=60, show_spinner=False)
+@st.cache_data(ttl=300, show_spinner=False)
 def muat_data_lengkap(_engine, versi):
     """Data + kolom turunan (status, %, hari). Dihitung sekali lalu disimpan di cache, bukan tiap klik."""
     return olah.lengkapi(db.baca_semua(_engine))
 
 
-@st.cache_data(ttl=60, show_spinner=False)
+@st.cache_data(ttl=300, show_spinner=False)
 def muat_riwayat(_engine, versi):
     return db.baca_riwayat(_engine)
 
 
-@st.cache_data(ttl=60, show_spinner=False)
+@st.cache_data(ttl=300, show_spinner=False)
 def muat_drp(_engine, versi):
     return db.baca_drp(_engine)
 
@@ -166,9 +166,10 @@ def saring(df: pd.DataFrame, pilih_tahun, pilih_genco, pilih_status, cari: str) 
         m &= df["status"].isin(pilih_status)
     if cari.strip():
         kata = cari.strip().lower()
-        gabung = df[["pltu", "pekerjaan", "calon_penyedia", "mitra_pemasok", "nomor_kontrak", "nomor_rks",
+        # map(olah.teks): sel kosong (NaN/None) jadi "" — astype(str) di pandas 3 membiarkan NaN dan membuat pencarian error
+        gabung = df[["pltu", "genco", "pekerjaan", "calon_penyedia", "mitra_pemasok", "nomor_kontrak", "nomor_rks",
                      "nomor_nodin_tor", "nomor_nodin_rks", "pic_rks", "pic_pengadaan", "jenis_biomassa"]] \
-            .astype(str).agg(" ".join, axis=1).str.lower()
+            .map(lambda v: olah.teks(v) or "").agg(" ".join, axis=1).str.lower()
         m &= gabung.str.contains(kata, regex=False)
     return df[m]
 

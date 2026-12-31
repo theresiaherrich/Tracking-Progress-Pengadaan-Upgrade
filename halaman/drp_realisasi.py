@@ -104,7 +104,7 @@ def tampilkan(ctx: KonteksAplikasi):
                    "*Di luar DRP*.")
         cari_lok = st.text_input("Cari lokasi / jenis", key="drp_cari")
         if cari_lok.strip():
-            dl = dl[dl[["Lokasi", "Jenis", "Genco", "Metode"]].astype(str).agg(" ".join, axis=1).str.lower()
+            dl = dl[dl[["Lokasi", "Jenis", "Genco", "Metode"]].map(lambda v: "" if pd.isna(v) else str(v)).agg(" ".join, axis=1).str.lower()
                     .str.contains(cari_lok.strip().lower(), regex=False)]
         _tabel_vol(dl, 600)
 
@@ -130,10 +130,12 @@ def _data_drp(ctx: KonteksAplikasi, tahun, drp_th):
     tampil = drp_th.assign(_u=drp_th["kategori"].map(urut).fillna(3)).sort_values(["_u", "no"])
     tampil = tampil.drop(columns=["_u"]).reset_index(drop=True)
     c = st.columns([1, 1, 3])
-    c[0].download_button(f"Download DRP {tahun}", D.buat_excel(drp_th), file_name=f"DRP_{tahun}.xlsx",
-                         use_container_width=True, disabled=drp_th.empty)
-    c[1].download_button("Template DRP kosong", D.buat_excel(drp_th.iloc[0:0]), file_name="Template_DRP.xlsx",
-                         use_container_width=True)
+    with c[0]:
+        T.tombol_unduh(f"Download DRP {tahun}", lambda: D.buat_excel(drp_th), f"DRP_{tahun}.xlsx",
+                       key=f"unduh_drp_{tahun}", disabled=drp_th.empty)
+    with c[1]:
+        T.tombol_unduh("Template DRP kosong", lambda: D.buat_excel(drp_th.iloc[0:0]), "Template_DRP.xlsx",
+                       key="unduh_template_drp")
     if ctx.bisa_edit:
         c[2].caption("Klik satu baris, lalu **Ubah** atau **Hapus**. Tambah baris dengan tombol **Tambah**.")
 

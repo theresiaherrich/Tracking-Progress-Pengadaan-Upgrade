@@ -46,7 +46,7 @@ def tampilkan(ctx: KonteksAplikasi):
     if isinstance(rentang, (list, tuple)) and len(rentang) == 2:
         d = d[(d["tanggal"] >= rentang[0]) & (d["tanggal"] <= rentang[1])]
     if cari_rw.strip():
-        gab = d[["pengadaan", "kolom", "sebelum", "sesudah", "cara", "id_pengadaan"]].astype(str).agg(" ".join, axis=1)
+        gab = d[["pengadaan", "kolom", "sebelum", "sesudah", "cara", "id_pengadaan"]].map(lambda v: "" if pd.isna(v) else str(v)).agg(" ".join, axis=1)
         d = d[gab.str.lower().str.contains(cari_rw.strip().lower(), regex=False)]
 
     kt = T.kartu_judul("Ringkasan per orang", "#4338CA", "per_orang")
@@ -64,10 +64,14 @@ def tampilkan(ctx: KonteksAplikasi):
         kt.dataframe(per, hide_index=True, use_container_width=True)
 
     kt = T.kartu_judul(f"Detail perubahan ({len(d)} catatan)", "#2563EB", "detail_riwayat")
-    buf = io.BytesIO()
-    d.drop(columns=["tanggal"]).rename(columns=LABEL_RIWAYAT).to_excel(buf, index=False, sheet_name="Riwayat")
-    kt.download_button("Download riwayat (sesuai filter)", buf.getvalue(),
-                       file_name=f"Riwayat_Update_{date.today():%Y%m%d}.xlsx")  # di atas tabel
+    def _buat_riwayat_excel(d=d):
+        buf = io.BytesIO()
+        d.drop(columns=["tanggal"]).rename(columns=LABEL_RIWAYAT).to_excel(buf, index=False, sheet_name="Riwayat")
+        return buf.getvalue()
+    with kt:  # file hanya dibuat saat tombol diklik (bukan setiap halaman dirender)
+        T.tombol_unduh("Download riwayat (sesuai filter)", _buat_riwayat_excel,
+                       f"Riwayat_Update_{date.today():%Y%m%d}.xlsx", key="unduh_riwayat",
+                       nama_tombol="Download riwayat")
     tampil = d.drop(columns=["tanggal", "id"]).copy()
     tampil["aksi"] = tampil["aksi"].map(lambda a: {"Tambah": "Tambah", "Ubah": "Ubah", "Hapus": "Hapus",
                                                     "Hapus semua": "Hapus semua",
