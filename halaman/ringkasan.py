@@ -349,10 +349,12 @@ def tampilkan(ctx: KonteksAplikasi):
             st.session_state["kartu_terbuka"] = baris[i][0]
             st.session_state["memuat"] = True  # tampilkan loading sampai halaman rincian siap
             st.rerun()
-    if n_cek:
-        st.warning(f"Ada **{n_cek}** pengadaan berstatus **Perlu Dicek**: sudah dikirim ke Laksdan tapi belum ada "
-                   "kabar progresnya, atau ada di Rencana Pengadaan tapi tidak ada di Monitoring RKS Rendan. Klik kartu **Perlu Dicek** untuk melihat daftarnya, lalu update "
-                   "kolom *Progress Pengadaan*-nya.")
+    # notifikasi (toast): muncul sebentar lalu hilang sendiri, tidak menetap di halaman.
+    # Hanya sekali saat masuk Dashboard (jumlahnya tetap), supaya tidak muncul lagi di setiap klik.
+    if n_cek and st.session_state.get("notif_perlu_dicek") != n_cek:
+        st.session_state["notif_perlu_dicek"] = n_cek
+        st.toast(f"Ada {n_cek} pengadaan berstatus Perlu Dicek. Klik kartu Perlu Dicek untuk melihatnya.",
+                 icon="⚠️")
 
     if True:
         kt = T.kartu_judul("Jumlah per metode & status", "#0F5C46", "metode")
