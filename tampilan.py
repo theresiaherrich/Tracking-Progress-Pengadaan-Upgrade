@@ -967,6 +967,27 @@ html, body, [class*="css"], .stMarkdown, button, input, textarea, select { font-
 [class*="st-key-tk_"] [data-testid="stSegmentedControl"] button[aria-checked="true"] p { color: #FFFFFF !important; }
 [data-testid="stMain"] button[kind="secondary"] p { color: #0F2F45; }
 [class*="st-key-kartu_"] .seksi-garis, [class*="st-key-tk_"] .seksi-garis { color: #0B3553 !important; }
+/* ------------------------------------------------------------------------- */
+/* PERBAIKAN WARNA TEKS (putih): tombol utama, tombol login, dan chip filter  */
+/* ditaruh paling akhir supaya menang atas aturan warna gelap di atasnya        */
+/* ------------------------------------------------------------------------- */
+/* tombol utama (Simpan, Tambah, Masuk, dst): teks & ikon putih di atas latar navy */
+button[kind="primary"] p, button[kind="primary"] span, button[kind="primary"] svg,
+button[data-testid="stBaseButton-primary"] p, button[data-testid="stBaseButton-primary"] span,
+button[data-testid="stBaseButton-primary"] svg,
+[class*="st-key-tk_"] button[kind="primary"] p, [class*="st-key-tk_"] button[kind="primary"] span,
+[class*="st-key-tk_"] button[data-testid="stBaseButton-primary"] p,
+[class*="st-key-tk_"] button[data-testid="stBaseButton-primary"] span,
+.st-key-login_isi [data-testid="stFormSubmitButton"] button p,
+.st-key-login_isi [data-testid="stFormSubmitButton"] button span,
+.st-key-login_isi [data-testid="stFormSubmitButton"] button svg {
+  color: #FFFFFF !important; fill: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important;
+}
+/* chip pilihan di panel filter sidebar (mis. 2026 ×, UIK ×, Hold ×): teks putih */
+.st-key-panel_filter_buka [data-baseweb="tag"], .st-key-panel_filter_buka [data-baseweb="tag"] *,
+[data-testid="stSidebar"] [data-baseweb="tag"], [data-testid="stSidebar"] [data-baseweb="tag"] * {
+  color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; fill: #FFFFFF !important;
+}
 </style>
 """
 
@@ -1099,6 +1120,26 @@ def login_footer():
         f'<div class="login-footer">{ikon_svg("shield", "#6B7786", 16, 1.9)}'
         f'<span>Akses internal PT PLN EPI</span></div>',
         unsafe_allow_html=True)
+
+
+@st.dialog("Unduh file", width="small")
+def _dialog_unduh(nama_tombol: str, buat, nama_file: str):
+    """Hanya dijalankan saat tombol diklik: file dibuat sekarang, bukan setiap halaman dirender."""
+    with st.spinner("Menyiapkan file…"):
+        data = buat()
+    st.download_button(nama_tombol, data, file_name=nama_file, icon=":material/download:",
+                       type="primary", use_container_width=True)
+
+
+def tombol_unduh(label: str, buat, nama_file: str, key: str, disabled: bool = False,
+                 nama_tombol: str | None = None):
+    """Tombol unduh yang malas: `buat()` (mis. pembuat Excel yang berat) baru dipanggil saat tombol diklik.
+
+    Sebelumnya Excel dibuat setiap kali halaman dijalankan ulang (setiap klik / ketik), sehingga
+    halaman Tracking dan Upload terasa lambat. Sekarang klik tombol -> jendela kecil -> unduh.
+    """
+    if st.button(label, icon=":material/download:", key=key, disabled=disabled, use_container_width=True):
+        _dialog_unduh(nama_tombol or f"Unduh {nama_file}", buat, nama_file)
 
 
 def banner(judul: str, keterangan: str = "", warna: str = "hijau", ikon: str | None = None):
