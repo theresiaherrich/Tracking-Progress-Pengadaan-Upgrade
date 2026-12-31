@@ -39,7 +39,11 @@ def _isi_download(ctx: KonteksAplikasi):
 def tampilkan_upload(ctx: KonteksAplikasi):
     T.judul("Upload & Download Excel")
     st.caption("Update banyak data sekaligus dari file Excel, atau unduh cadangan")
-    t1, t2, t3 = st.tabs(["Upload Excel", "Download Excel", "Hapus semua data"])
+    t1 = st.container()
+    st.caption("Download Excel")
+    t2 = st.container()
+    st.caption("Hapus semua data")
+    t3 = st.container()
 
     with t1:
         st.markdown("""

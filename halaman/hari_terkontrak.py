@@ -30,8 +30,6 @@ def tampilkan(ctx: KonteksAplikasi):
     th_kontrak = {d.year for d in data["tanggal_kontrak"].map(olah.tanggal).dropna()}
     c = st.columns([1, 3])
     tahun = c[0].selectbox("Tahun", sorted(th_kontrak | {date.today().year}, reverse=True), key="hari_tahun")
-    c[1].caption("Dihitung dari **semua data Molekul** (filter Tahun/Genco di kiri tidak dipakai di halaman ini). "
-                 "Cut off & target bisa diubah di file `kinerja.py`.")
     tabs = st.tabs(["Semester I", "Semester II", "Gabungan Semester I + II", "Antar tahun"])
     for sm, tab in zip(["Semester I", "Semester II", "Gabungan"], tabs[:3]):
         with tab:

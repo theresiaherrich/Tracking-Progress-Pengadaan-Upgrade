@@ -6,7 +6,6 @@ import pandas as pd
 import streamlit as st
 
 import db
-import ekspor
 import konfigurasi as K
 import olah
 import tampilan as T
@@ -174,10 +173,6 @@ def rincian_total(ctx: KonteksAplikasi, judul_kartu: str, d: pd.DataFrame):
     x = d.sort_values(["tahun", "tanggal_nodin_rks", "id"], ascending=False, na_position="last")
     mol = x[x["kategori"] != "Non Molekul"]
     non = x[x["kategori"] == "Non Molekul"]
-    st.caption("Pakai kotak **Cari** atau tombol **Filter** untuk menyaring. **Klik satu baris** untuk memilih: "
-               "penjelasan (misal kenapa Gagal / Batal / Hold / Perlu Dicek) muncul di bawah tabel.")
-    st.caption("Due Date (sesuai target metode: PL & Penunjukan 30 hari, Tender Terbatas 60, Tender Terbuka 90): "
-               "aman (sisa > 50% target) · sedang (20–50%) · mendekati (< 20%) · lewat.")
     ids, pilih = set(), []
     for nama, bag, keys in (("Molekul", mol, KOLOM_TOTAL_MOL), ("Non Molekul", non, KOLOM_TOTAL_NON)):
         if bag.empty:
@@ -197,8 +192,6 @@ def rincian_total(ctx: KonteksAplikasi, judul_kartu: str, d: pd.DataFrame):
             st.markdown(f"**Penjelasan #{pilih[0]}** · {nama_p} · {T.label_status(r.get('status'))}")
             st.markdown(_alasan(r))
     st.caption(f"Filter di samping kiri: {ctx.label_filter} · **{len(ids)} dari {len(d)} pengadaan** tampil")
-    st.download_button("Download daftar ini (Excel)", ekspor.buat_excel(d[d["id"].isin(ids)]),
-                       file_name=f"Rincian_Total_Pengadaan_{date.today():%Y%m%d}.xlsx")
 
 
 def rincian_kartu(ctx: KonteksAplikasi, judul_kartu: str, d: pd.DataFrame):
@@ -218,16 +211,12 @@ def rincian_kartu(ctx: KonteksAplikasi, judul_kartu: str, d: pd.DataFrame):
     keys = list(KOLOM_RINCIAN)
     if x["catatan"].any():
         keys.insert(keys.index("status") + 1, "catatan")
-    st.caption(f"Filter: {ctx.label_filter}. Pakai **Cari**, **Filter**, atau klik judul kolom untuk mengurutkan. "
-               "**Klik satu baris**, lalu **Ubah** atau **Hapus**.")
     lolos = tabel_kelola(x, _kolom_daftar(keys, x), kunci=f"kartu_{judul_kartu}", judul=judul_kartu,
                          bisa_edit=ctx.bisa_edit, ubah=_cb_ubah(ctx, f"Rincian kartu ({judul_kartu})"),
                          hapus=_cb_hapus(ctx, f"Rincian kartu ({judul_kartu})"))
     ids = lolos["lolos"]
     x = x[x["id"].isin(ids)]
     st.caption(f"Filter di samping kiri: {ctx.label_filter} · **{len(x)} dari {len(d)} pengadaan** tampil")
-    st.download_button("Download daftar ini (Excel)", ekspor.buat_excel(d[d["id"].isin(ids)]),
-                       file_name=f"Rincian_{judul_kartu.replace(' ', '_').replace('/', '')}_{date.today():%Y%m%d}.xlsx")
     if x.empty:
         return
     x["Metode / Kategori"] = x["metode"].where(x["kategori"] == "Molekul", x["kategori"]).fillna("(Belum diisi)")
@@ -306,8 +295,9 @@ def _susun_kartu(ctx: KonteksAplikasi, df: pd.DataFrame):
 
 
 def _tutup_rincian():
-    """Dipanggil tombol Kembali: kembali ke tampilan Dashboard."""
+    """Dipanggil tombol Kembali: kembali ke tampilan Dashboard (dengan loading)."""
     st.session_state.pop("kartu_terbuka", None)
+    st.session_state["memuat"] = True
 
 
 def _navbar_rincian():

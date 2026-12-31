@@ -21,7 +21,7 @@ from halaman import drp_realisasi, hari_terkontrak, pic, ringkasan, riwayat, tra
 import konfigurasi as K
 import tampilan as T
 
-VERSI_KODE = "30 Des 2026 · v41"  # dinaikkan setiap ada update kode, untuk cek apakah website sudah memakai kode terbaru
+VERSI_KODE = "30 Des 2026 · v46"  # dinaikkan setiap ada update kode, untuk cek apakah website sudah memakai kode terbaru
 
 st.set_page_config(page_title="Tracking Pengadaan Biomassa", layout="wide")
 T.pasang_gaya()
@@ -159,6 +159,13 @@ CTX = KonteksAplikasi(
 # halaman rincian kartu hanya berlaku di Dashboard: keluar dari Dashboard, tutup rincian
 if NAVIGASI.title != "Dashboard":  # halaman default punya url_path kosong, jadi cek judulnya
     st.session_state.pop("kartu_terbuka", None)
+
+# loading setiap pindah halaman (sidebar atau kembali), supaya pengguna tahu sedang memuat
+_halaman_skrg = NAVIGASI.title
+if st.session_state.get("halaman_terakhir") != _halaman_skrg:
+    st.session_state["halaman_terakhir"] = _halaman_skrg
+    if not (_baru_masuk or _pindah):
+        LOADER.markdown(T.loader_html(f"Membuka {_halaman_skrg}…"), unsafe_allow_html=True)
 
 try:
     NAVIGASI.run()  # loader tetap tampil sampai halaman selesai dirender

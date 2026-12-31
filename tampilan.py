@@ -25,7 +25,7 @@ BG_LOGIN_URL = aset.HEADER_URI     # gambar latar halaman login
 LOGO_LOGIN_URL = aset.LOGO_URI     # logo di kartu login
 
 # Kecerahan gambar header: 0 = gambar terang penuh, 1 = gelap pekat. Naikkan kalau ingin lebih gelap.
-BG_HEADER_GELAP = 0.55
+BG_HEADER_GELAP = 0.28
 
 # Token warna utama (selaras referensi PT PLN EPI — Monitoring Pasokan Bioenergi)
 PALET = {
@@ -210,7 +210,7 @@ CSS = """
 html, body, [class*="css"], .stMarkdown, .stText, button, input, textarea, select {
   font-family: 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
 }
-[data-testid="stAppViewContainer"] { background: var(--pln-bg); }
+[data-testid="stAppViewContainer"] { background: linear-gradient(165deg, #F2F7FB 0%, #EEF3F8 42%, #F7F5F0 100%); }
 [data-testid="stHeader"] { background: transparent; }
 
 /* lebar konten: header/banner full-width (tepi ke tepi area konten), tanpa efek kartu */
@@ -905,6 +905,68 @@ button[data-baseweb="tab"][aria-selected="true"] p {
   .st-key-kartu_komposisi, .st-key-kartu_volume { margin-bottom: 14px; }
 }
 
+
+/* ===== TEMA: latar soft gradient senada (biru-abu lembut), kartu putih tetap bersih ===== */
+[data-testid="stAppViewContainer"] {
+  background: linear-gradient(165deg, #F3F7FB 0%, #E8EFF7 55%, #EEF3F8 100%) !important;
+}
+[data-testid="stMain"], [data-testid="stMain"] p, [data-testid="stMain"] label, [data-testid="stMain"] li {
+  color: #0F2F45;
+}
+[data-testid="stMain"] [data-testid="stCaptionContainer"] p { color: #5B6B76 !important; }
+/* kartu & panel putih: teks tetap gelap */
+[class*="st-key-kartu_"], [class*="st-key-tk_"], [data-testid="stDataFrame"], [data-testid="stDialog"],
+[data-testid="stPopoverBody"], [data-testid="stForm"], [class*="st-key-login_kartu"] {
+  color: #0F2F45;
+}
+[class*="st-key-kartu_"] [data-testid="stCaptionContainer"] p,
+[class*="st-key-tk_"] [data-testid="stCaptionContainer"] p,
+[data-testid="stDialog"] [data-testid="stCaptionContainer"] p { color: #5B6B76 !important; }
+[class*="st-key-kartu_"] .judul-seksi, [class*="st-key-tk_"] .judul-seksi { color: #0B3553; }
+
+/* tipografi konsisten: satu keluarga font, satu skala berat */
+html, body, [class*="css"], .stMarkdown, button, input, textarea, select { font-family: 'Plus Jakarta Sans', 'Segoe UI', sans-serif !important; }
+[data-testid="stMain"] h1, [data-testid="stMain"] h2 { font-weight: 800 !important; letter-spacing: -.01em; }
+[data-testid="stMain"] h3, [data-testid="stMain"] h4 { font-weight: 700 !important; }
+[data-testid="stMain"] label p, [data-testid="stWidgetLabel"] p { font-weight: 600 !important; font-size: .86rem !important; }
+[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] p,
+[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] span:not([data-testid]) { font-weight: 600 !important; font-size: .92rem !important; }
+[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] span[data-testid] { font-weight: 400 !important; }
+[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] svg, [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] svg * { stroke-width: 1.8 !important; }
+.st-key-nav_aktif [data-testid="stPageLink-NavLink"] p,
+.st-key-nav_aktif [data-testid="stPageLink-NavLink"] span:not([data-testid]) { font-weight: 700 !important; }
+.seksi-side { font-weight: 700 !important; font-size: .7rem !important; letter-spacing: .1em !important; }
+.judul-seksi, .tk-judul { font-weight: 700 !important; font-size: 1.02rem !important; }
+
+/* keterangan "None" untuk tabel/daftar yang kosong */
+.kosong-none { color: #5B6B76; font-size: .9rem; font-weight: 600; padding: 14px 4px; }
+/* keterangan di dalam card putih tetap abu gelap (menang atas aturan latar navy) */
+[data-testid="stMain"] [class*="st-key-tk_"] [data-testid="stCaptionContainer"] p,
+[data-testid="stMain"] [class*="st-key-kartu_"] [data-testid="stCaptionContainer"] p { color: #5B6B76 !important; }
+/* judul & keterangan langsung di latar navy: terang */
+[data-testid="stMain"] .judul-seksi { color: #0B3553 !important; }
+[data-testid="stMain"] .judul-seksi::before { background: #134A6E !important; }
+[data-testid="stMain"] [data-testid="stCaptionContainer"] p { color: #5B6B76 !important; }
+/* alert (info/peringatan/sukses/galat) di latar navy: teks gelap di atas latar terangnya sendiri */
+[data-testid="stMain"] [data-testid="stAlert"] p, [data-testid="stMain"] [data-testid="stAlert"] li,
+[data-testid="stMain"] [data-testid="stAlert"] strong, [data-testid="stMain"] [data-testid="stAlert"] span,
+[data-testid="stMain"] [data-testid="stAlert"] code { color: #1F2A37 !important; }
+.seksi-garis { color: #0B3553 !important; }
+/* tombol segmen (role=radio): tidak terpilih putih + teks gelap; terpilih navy + teks putih */
+[data-testid="stMain"] button[role="radio"] { background: #FFFFFF !important; border-color: #C9D5E2 !important; }
+[data-testid="stMain"] button[role="radio"], [data-testid="stMain"] button[role="radio"] * { color: #0F2F45 !important; font-weight: 600 !important; }
+[data-testid="stMain"] button[role="radio"][aria-checked="true"] { background: #134A6E !important; border-color: #134A6E !important; }
+[data-testid="stMain"] button[role="radio"][aria-checked="true"], [data-testid="stMain"] button[role="radio"][aria-checked="true"] * { color: #FFFFFF !important; }
+/* kontrol segmen & tombol: teks selalu terbaca (gelap di atas putih, putih di atas navy terpilih) */
+[data-testid="stSegmentedControl"] button { background: #FFFFFF !important; border-color: #C9D5E2 !important; }
+[data-testid="stSegmentedControl"] button *, [data-testid="stSegmentedControl"] button p, [data-testid="stSegmentedControl"] button span { color: #0F2F45 !important; font-weight: 600 !important; }
+[data-testid="stSegmentedControl"] button[aria-checked="true"] { background: #134A6E !important; border-color: #134A6E !important; }
+[data-testid="stSegmentedControl"] button[aria-checked="true"] *, [data-testid="stSegmentedControl"] button[aria-checked="true"] p, [data-testid="stSegmentedControl"] button[aria-checked="true"] span { color: #FFFFFF !important; }
+[class*="st-key-tk_"] button p, [class*="st-key-tk_"] button span { color: #0F2F45 !important; font-weight: 600 !important; }
+[class*="st-key-tk_"] button:disabled p, [class*="st-key-tk_"] button:disabled span { color: #94A3B8 !important; }
+[class*="st-key-tk_"] [data-testid="stSegmentedControl"] button[aria-checked="true"] p { color: #FFFFFF !important; }
+[data-testid="stMain"] button[kind="secondary"] p { color: #0F2F45; }
+[class*="st-key-kartu_"] .seksi-garis, [class*="st-key-tk_"] .seksi-garis { color: #0B3553 !important; }
 </style>
 """
 
@@ -1042,12 +1104,11 @@ def login_footer():
 def banner(judul: str, keterangan: str = "", warna: str = "hijau", ikon: str | None = None):
     """Banner judul halaman lain: full-width, latar gambar kosong (placeholder), dan strip 3 warna."""
     judul_bersih = _bersih_emoji(judul)
-    nama_ikon = _warna_ikon_dari_judul(judul_bersih, ikon)
     if LOGO_BANNER_URL:
         logo = f'<img class="bx-logo-img" src="{LOGO_BANNER_URL}" alt="Logo">'
     else:
         logo = '<div class="bx-logo-kosong" title="Placeholder logo"></div>'
-    chip = f'<div class="bx-ikon-chip">{ikon_svg(nama_ikon, "#FFFFFF", 20, 1.9)}</div>'
+    chip = ""  # ikon kotak di kanan header dihapus (tidak punya fungsi)
     ket_html = f'<div class="bx-ket">{keterangan}</div>' if keterangan else ""
     st.markdown(
         f'<div class="banner-x" style="{_latar_css(BG_BANNER_URL)}">'

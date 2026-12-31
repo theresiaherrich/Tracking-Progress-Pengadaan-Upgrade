@@ -3,7 +3,6 @@ import streamlit as st
 
 from bersama import KOLOM_RINGKAS, KonteksAplikasi
 import db
-from halaman import form_pengadaan, upload_download
 import konfigurasi as K
 import tampilan as T
 from tabel_kelola import Kolom, tabel_kelola
@@ -82,18 +81,5 @@ def tampilkan_tracking(ctx: KonteksAplikasi):
 
 
 def tampilkan(ctx: KonteksAplikasi):
-    """Halaman Tracking: daftar data, tambah/ubah, dan upload/download dalam satu halaman."""
-    if ctx.bisa_edit:
-        opsi = ["Daftar Pengadaan", "Tambah / Ubah", "Upload & Download"]
-    else:
-        opsi = ["Daftar Pengadaan", "Download"]
-    bagian = st.segmented_control("Bagian", opsi, default=opsi[0], key="bagian_tracking",
-                                  label_visibility="collapsed") or opsi[0]
-    if bagian == "Tambah / Ubah":
-        form_pengadaan.tampilkan(ctx)
-    elif bagian == "Upload & Download":
-        upload_download.tampilkan_upload(ctx)
-    elif bagian == "Download":
-        upload_download.tampilkan_download(ctx)
-    else:
-        tampilkan_tracking(ctx)
+    """Halaman Tracking: daftar pengadaan saja (tambah, ubah, hapus, dan export ada di toolbar tabel)."""
+    tampilkan_tracking(ctx)

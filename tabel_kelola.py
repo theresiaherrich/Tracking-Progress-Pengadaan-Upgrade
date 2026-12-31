@@ -6,8 +6,10 @@
 - Toolbar satu baris: Cari, Filter, Tambah, Ubah, Simpan, Hapus.
 """
 import html
+import io
 import re
 from dataclasses import dataclass
+from datetime import date
 
 import pandas as pd
 import streamlit as st
@@ -16,6 +18,7 @@ import konfigurasi as K
 import olah
 import tampilan as T
 from bersama import data_berubah
+import ekspor
 
 TINGGI = 520
 TIPE_CARI = ("text", "area", "pilih", "status")
@@ -26,7 +29,13 @@ CSS = """
 .tk-badge{background:#EDF2F7;color:#134A6E;border-radius:999px;padding:2px 10px;font-size:.78rem;font-weight:600}
 [class*="st-key-tk_"]{border-radius:14px !important;background:#FFFFFF}
 [class*="st-key-tk_"] .tk-info{color:#5B6B76;font-size:.82rem}
+[class*="st-key-tk_"] .kosong-none{color:#5B6B76}
 [class*="st-key-tk_"] [data-testid="stPopoverBody"]{width:250px;max-width:250px;padding:10px}
+[data-testid="stDialog"] [data-testid="stWidgetLabel"]{background:transparent !important;padding:0 !important;margin-bottom:2px}
+[data-testid="stDialog"] [data-testid="stWidgetLabel"] p{font-size:.86rem;font-weight:600;color:#0F2F45}
+[data-testid="stDialog"] [data-testid="stElementContainer"]{background:transparent !important}
+[data-testid="stDialog"] [data-testid="stForm"]{border:none !important;padding:0 !important}
+[data-testid="stDialog"] [data-testid="stFileUploaderDropzone"]{border-radius:10px}
 """
 
 
@@ -185,20 +194,127 @@ def _isian(kolom: list[Kolom], pref: str) -> dict:
     return nilai
 
 
+def _baca_baris(df: pd.DataFrame, kolom: list[Kolom], awal: dict | None):
+    """Cocokkan kolom file dengan kolom tabel, validasi tiap baris.
+
+    Mengembalikan (siap, dilewati, tak_dikenal):
+      siap       : list dict baris yang siap ditambahkan
+      dilewati   : list (nomor_baris_di_file, alasan)
+      tak_dikenal: nama kolom di file yang tidak dipakai
+    """
+    peta = {}
+    for c in kolom:
+        if c.ubah:
+            for nama in (c.label, c.kunci):
+                peta.setdefault(str(nama).strip().lower(), c)
+    cocok = {col: peta[str(col).strip().lower()] for col in df.columns if str(col).strip().lower() in peta}
+    tak_dikenal = [str(col) for col in df.columns if col not in cocok]
+    siap, dilewati = [], []
+    for i, row in df.iterrows():
+        baris, alasan = {}, None
+        for col, c in cocok.items():
+            v = row[col]
+            if pd.isna(v) or str(v).strip() == "":
+                continue
+            nilai = _bersih(c, v)
+            if nilai is None:
+                alasan = f"{c.label}: nilai “{v}” tidak dikenali"
+                break
+            if c.tipe == "pilih" and c.pilihan and nilai not in c.pilihan:
+                alasan = f"{c.label}: “{nilai}” tidak ada di pilihan"
+                break
+            baris[c.kunci] = nilai
+        if alasan is None and not baris:
+            alasan = "baris kosong"
+        if alasan:
+            dilewati.append((int(i) + 2, alasan))  # +2: baris judul dan nomor mulai dari 1
+        else:
+            siap.append({**(awal or {}), **baris})
+    return siap, dilewati, tak_dikenal
+
+
+def _tabel_contoh(kolom: list[Kolom]) -> bytes:
+    """Template Excel kosong dengan judul kolom yang bisa diisi."""
+    buf = io.BytesIO()
+    pd.DataFrame(columns=[c.label for c in kolom if c.ubah]).to_excel(buf, index=False)
+    return buf.getvalue()
+
+
+def _pratinjau(df: pd.DataFrame, kolom: list[Kolom], awal, pref: str, tambah):
+    siap, dilewati, tak_dikenal = _baca_baris(df, kolom, awal)
+    c = st.columns(3)
+    c[0].metric("Siap ditambahkan", len(siap))
+    c[1].metric("Dilewati", len(dilewati))
+    c[2].metric("Kolom diabaikan", len(tak_dikenal))
+    if tak_dikenal:
+        st.caption("Kolom yang tidak dikenali dan diabaikan: " + ", ".join(tak_dikenal))
+    if dilewati:
+        with st.expander(f"Lihat {len(dilewati)} baris yang dilewati"):
+            st.dataframe(pd.DataFrame(dilewati, columns=["Baris di file", "Alasan"]), hide_index=True,
+                         use_container_width=True)
+    if not siap:
+        st.warning("Tidak ada baris yang bisa ditambahkan. Perbaiki baris yang dilewati, lalu coba lagi.")
+        return
+    label = {c.kunci: c.label for c in kolom}
+    with st.expander("Pratinjau", expanded=True):
+        st.dataframe(pd.DataFrame(siap).rename(columns=label).head(50), hide_index=True, use_container_width=True)
+        if len(siap) > 50:
+            st.caption(f"Menampilkan 50 dari {len(siap)} baris.")
+    if st.button(f"Tambahkan {len(siap)} data", type="primary", key=f"{pref}_go", use_container_width=True):
+        for baris in siap:
+            tambah(baris)
+        data_berubah()
+        st.rerun()
+
+
 @st.dialog("Tambah data", width="large")
 def _dialog_tambah(kolom, tambah, awal, pref):
     if awal:
         st.caption("Otomatis diisi: " + ", ".join(f"{k} = {v}" for k, v in awal.items()))
-    nilai = _isian(kolom, f"{pref}_tb")
-    if st.button("Simpan data baru", type="primary", key=f"{pref}_stb"):
-        baris = {c.kunci: _bersih(c, nilai.get(c.kunci)) for c in kolom if c.ubah}
-        baris = {k: v for k, v in baris.items() if v not in (None, "")}
-        if not baris:
-            st.error("Isi minimal satu kolom.")
-            return
-        tambah({**(awal or {}), **baris})
-        data_berubah()
-        st.rerun()
+    t_form, t_imp, t_tempel = st.tabs(["Isi form", "Import Excel", "Tempel dari Excel"])
+
+    with t_form:
+        with st.form(f"{pref}_form", border=False):
+            nilai = _isian(kolom, f"{pref}_tb")
+            kirim = st.form_submit_button("Simpan data baru", type="primary", use_container_width=True)
+        if kirim:
+            baris = {c.kunci: _bersih(c, nilai.get(c.kunci)) for c in kolom if c.ubah}
+            baris = {k: v for k, v in baris.items() if v not in (None, "")}
+            if not baris:
+                st.error("Isi minimal satu kolom.")
+            else:
+                tambah({**(awal or {}), **baris})
+                data_berubah()
+                st.rerun()
+
+    with t_imp:
+        st.caption("Unggah file Excel (.xlsx) atau CSV. Baris pertama harus berisi judul kolom seperti di tabel.")
+        st.download_button("Unduh template kosong", _tabel_contoh(kolom), file_name="template_tambah_data.xlsx",
+                           icon=":material/download:", key=f"{pref}_tpl")
+        berkas = st.file_uploader("File Excel atau CSV", type=["xlsx", "xlsm", "csv"], key=f"{pref}_berkas")
+        if berkas is not None:
+            try:
+                df_file = (pd.read_csv(berkas) if berkas.name.lower().endswith(".csv")
+                           else pd.read_excel(berkas))
+            except Exception:
+                st.error("File tidak bisa dibaca. Pastikan file Excel atau CSV yang benar.")
+            else:
+                _pratinjau(df_file, kolom, awal, f"{pref}_imp", tambah)
+
+    with t_tempel:
+        st.caption("Salin baris dari Excel (termasuk baris judul kolom), lalu tempel di kotak ini.")
+        teks = st.text_area("Tempel di sini", height=160, key=f"{pref}_tempel",
+                            placeholder="Judul kolom dipisah tab, lalu tiap baris data.")
+        if teks.strip():
+            try:
+                df_tempel = pd.read_csv(io.StringIO(teks), sep="\t", dtype=str)
+            except Exception:
+                df_tempel = None
+            if df_tempel is None or df_tempel.shape[1] < 2:
+                st.error("Data belum terbaca. Salin dari Excel (dipisah tab) dengan baris pertama berisi judul kolom.")
+            else:
+                _pratinjau(df_tempel, kolom, awal, f"{pref}_tmp", tambah)
+
 
 
 @st.dialog("Hapus data")
@@ -268,9 +384,13 @@ def tabel_kelola(df: pd.DataFrame, kolom: list[Kolom], *, kunci: str, judul: str
             m &= masks[pilih_tab]
 
         # --- toolbar satu baris: cari | filter | tambah | ubah | simpan | hapus ---
-        tb = st.columns([4, 1, 1, 1, 1, 1], vertical_alignment="center")
+        # kolom toolbar hanya untuk tombol yang benar-benar tampil (tidak ada celah kosong)
+        slot = (["cari", "filter"] + (["tambah"] if bisa_tambah else []) + (["ubah"] if bisa_ubah else [])
+                + (["simpan"] if mode else []) + (["hapus"] if bisa_hapus else []) + ["export"])
+        ix = {nama: i for i, nama in enumerate(slot)}
+        tb = st.columns([3] + [1.4] * (len(slot) - 1), vertical_alignment="center")
         sig_filter = []
-        with tb[1].popover("Filter", icon=":material/filter_alt:", use_container_width=True):
+        with tb[ix["filter"]].popover("Filter", icon=":material/filter_alt:", use_container_width=True):
             for c in kolom:
                 if not c.filter or c.kunci not in d:
                     continue
@@ -280,7 +400,7 @@ def tabel_kelola(df: pd.DataFrame, kolom: list[Kolom], *, kunci: str, judul: str
                 sig_filter.append(tuple(pilih_f))
                 if pilih_f:
                     m &= _teks_series(d[c.kunci]).isin(pilih_f)
-        with tb[0]:
+        with tb[ix["cari"]]:
             cari = st.text_input("Cari", key=f"{pref}_cari", placeholder="Cari di semua kolom…",
                                  label_visibility="collapsed")
         kata = cari.strip().lower()
@@ -291,12 +411,16 @@ def tabel_kelola(df: pd.DataFrame, kolom: list[Kolom], *, kunci: str, judul: str
 
         lolos = d[m]
         sig = hash((pilih_tab, kata, tuple(sig_filter))) % 10**9
+        # --- Export Excel: di toolbar, sebaris dengan Filter/Ubah/Hapus (data yang sedang tampil) ---
+        tb[ix["export"]].download_button("Export Excel", ekspor.buat_excel(lolos) if not lolos.empty else b"",
+                              file_name=f"{k}_{date.today():%Y%m%d}.xlsx", use_container_width=True,
+                              disabled=lolos.empty, key=f"{pref}_btn_export")
 
         # --- isi tabel ---
         ids_pilih: list[int] = []
         ed = None
         if lolos.empty:
-            st.info("Tidak ada data yang cocok dengan pencarian atau filter.")
+            st.markdown('<div class="kosong-none">None</div>', unsafe_allow_html=True)
         elif mode:
             t, _ = _siapkan(lolos, kolom)
             if bisa_hapus:
@@ -328,13 +452,13 @@ def tabel_kelola(df: pd.DataFrame, kolom: list[Kolom], *, kunci: str, judul: str
 
         # --- tombol aksi (diisi setelah tabel supaya membaca pilihan terbaru) ---
         n = len(ids_pilih)
-        if bisa_tambah and tb[2].button("Tambah", icon=":material/add:", key=f"{pref}_btn_tambah",
+        if bisa_tambah and tb[ix["tambah"]].button("Tambah", icon=":material/add:", key=f"{pref}_btn_tambah",
                                         use_container_width=True):
             _dialog_tambah(kolom, tambah, tambah_awal(pilih_tab) if tambah_awal else {}, pref)
         if bisa_ubah:
-            tb[3].button("Batal" if mode else "Ubah", icon=":material/close:" if mode else ":material/edit:",
+            tb[ix["ubah"]].button("Batal" if mode else "Ubah", icon=":material/close:" if mode else ":material/edit:",
                          key=f"{pref}_btn_ubah", on_click=_balik, args=(mode_key,), use_container_width=True)
-        if mode and ed is not None and tb[4].button("Simpan", type="primary", icon=":material/save:",
+        if mode and ed is not None and tb[ix["simpan"]].button("Simpan", type="primary", icon=":material/save:",
                                                     key=f"{pref}_btn_simpan", use_container_width=True):
             perubahan = {}
             for rec in ed.to_dict("records"):
@@ -354,7 +478,7 @@ def tabel_kelola(df: pd.DataFrame, kolom: list[Kolom], *, kunci: str, judul: str
                 st.session_state[mode_key] = False
                 st.toast(f"Tersimpan: {len(perubahan)} data diubah")
                 st.rerun()
-        if bisa_hapus and tb[5].button(f"Hapus ({n})" if n else "Hapus", icon=":material/delete:",
+        if bisa_hapus and tb[ix["hapus"]].button(f"Hapus ({n})" if n else "Hapus", icon=":material/delete:",
                                        key=f"{pref}_btn_hapus", disabled=n == 0, use_container_width=True):
             daftar = [f"ID {r['id']} · {_ringkas(r)}" for r in d[d["id"].isin(ids_pilih)].to_dict("records")]
             _dialog_hapus(ids_pilih, daftar, hapus, pref)

@@ -58,16 +58,19 @@ def tampilkan(ctx: KonteksAplikasi):
         "Hapus": ("aksi", lambda x: int(x.str.startswith("Hapus").sum())),
         "Terakhir update": ("waktu", "max"),
     }).sort_values("Terakhir update", ascending=False).reset_index().rename(columns={"nama": "Nama"})
-    kt.dataframe(per, hide_index=True, use_container_width=True)
+    if per.empty:
+        kt.markdown('<div class="kosong-none">None</div>', unsafe_allow_html=True)
+    else:
+        kt.dataframe(per, hide_index=True, use_container_width=True)
 
     kt = T.kartu_judul(f"Detail perubahan ({len(d)} catatan)", "#2563EB", "detail_riwayat")
+    buf = io.BytesIO()
+    d.drop(columns=["tanggal"]).rename(columns=LABEL_RIWAYAT).to_excel(buf, index=False, sheet_name="Riwayat")
+    kt.download_button("Download riwayat (sesuai filter)", buf.getvalue(),
+                       file_name=f"Riwayat_Update_{date.today():%Y%m%d}.xlsx")  # di atas tabel
     tampil = d.drop(columns=["tanggal", "id"]).copy()
     tampil["aksi"] = tampil["aksi"].map(lambda a: {"Tambah": "Tambah", "Ubah": "Ubah", "Hapus": "Hapus",
                                                     "Hapus semua": "Hapus semua",
                                                     "Ganti DRP": "Ganti DRP"}.get(a, a))
     kt.dataframe(tampil.rename(columns=LABEL_RIWAYAT), hide_index=True, use_container_width=True, height=520,
                  column_config={"ID": st.column_config.NumberColumn(format="%d")})
-    buf = io.BytesIO()
-    d.drop(columns=["tanggal"]).rename(columns=LABEL_RIWAYAT).to_excel(buf, index=False, sheet_name="Riwayat")
-    kt.download_button("Download riwayat (sesuai filter)", buf.getvalue(),
-                       file_name=f"Riwayat_Update_{date.today():%Y%m%d}.xlsx")

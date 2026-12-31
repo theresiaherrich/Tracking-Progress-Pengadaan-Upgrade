@@ -36,8 +36,6 @@ def tampilkan(ctx: KonteksAplikasi):
     tahun = c[0].selectbox("Tahun DRP", opsi, index=opsi.index(date.today().year), key="drp_tahun")
     drp_th = semua_drp[semua_drp["tahun"] == tahun]
     real_th = data[data["tahun"] == tahun] if not data.empty else data
-    c[1].caption(f"DRP {tahun}: **{len(drp_th)} paket** · Data tracking tahun {tahun}: **{len(real_th)} pengadaan**. "
-                 "Realisasi = data tracking dengan Tahun yang sama. Upload DRP terbaru di tab **Update DRP**.")
     nama_tab = ["Ringkasan", "Per lokasi", "Data DRP"] + (["Update DRP"] if bisa_edit else [])
     tabs = st.tabs(nama_tab)
     if bisa_edit:
