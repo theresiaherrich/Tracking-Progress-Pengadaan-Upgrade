@@ -412,9 +412,9 @@ def tabel_kelola(df: pd.DataFrame, kolom: list[Kolom], *, kunci: str, judul: str
         lolos = d[m]
         sig = hash((pilih_tab, kata, tuple(sig_filter))) % 10**9
         # --- Export Excel: di toolbar, sebaris dengan Filter/Ubah/Hapus (data yang sedang tampil) ---
-        tb[ix["export"]].download_button("Export Excel", ekspor.buat_excel(lolos) if not lolos.empty else b"",
-                              file_name=f"{k}_{date.today():%Y%m%d}.xlsx", use_container_width=True,
-                              disabled=lolos.empty, key=f"{pref}_btn_export")
+        with tb[ix["export"]]:
+            T.tombol_unduh("Export Excel", lambda: ekspor.buat_excel(lolos),
+                           f"{k}_{date.today():%Y%m%d}.xlsx", key=f"{pref}_btn_export", disabled=lolos.empty)
 
         # --- isi tabel ---
         ids_pilih: list[int] = []

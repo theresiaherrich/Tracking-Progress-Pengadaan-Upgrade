@@ -14,6 +14,15 @@ def kolom_lengkap():
     return ["id"] + ks[:i] + ["persen", "status"] + ks[i:] + ["hari", "target_hari", "diubah_oleh", "diubah_pada"]
 
 
+# Tampilan Ringkas: kolom Jangka Waktu (tahun) ditaruh setelah Volume Pengadaan.
+# Hanya di tabel Tracking (halaman lain tetap memakai KOLOM_RINGKAS). Label kolom di Excel tidak diubah.
+KOLOM_RINGKAS_TRACKING = []
+for _k in KOLOM_RINGKAS:
+    KOLOM_RINGKAS_TRACKING.append(_k)
+    if _k == "volume_pengadaan":
+        KOLOM_RINGKAS_TRACKING.append("jangka_waktu")
+LABEL_TRACKING = {"jangka_waktu": "Jangka Waktu (Tahun)"}
+
 _PILIHAN_TRACKING = {
     "kategori": K.KATEGORI, "metode": K.METODE, "genco": K.GENCO, "pic_rks": K.PIC_RKS,
     "pic_pengadaan": K.PIC_PENGADAAN, "status_rks": K.STATUS_RKS, "tahapan": K.SEMUA_TAHAPAN,
@@ -38,7 +47,7 @@ def kolom_tracking(kunci_kolom: list[str]) -> list[Kolom]:
             kol.append(Kolom(k, K.LABEL.get(k, k)))
         else:
             tipe = K.TIPE.get(k, "text")
-            kol.append(Kolom(k, K.LABEL.get(k, k), tipe="area" if k in _AREA_TRACKING else tipe,
+            kol.append(Kolom(k, LABEL_TRACKING.get(k, K.LABEL.get(k, k)), tipe="area" if k in _AREA_TRACKING else tipe,
                              pilihan=_PILIHAN_TRACKING.get(k), ubah=True,
                              filter=k in _FILTER_TRACKING,
                              lebar=220 if k == "tahapan" else None))
@@ -67,7 +76,7 @@ def tampilkan_tracking(ctx: KonteksAplikasi):
              if bisa_edit else f"Filter: {ctx.label_filter} · Mode lihat saja", "biru")
     st.caption("Status: " + " · ".join(T.label_status(s) for s in K.STATUS_URUT))
     mode = st.segmented_control("Tampilan kolom", ["Ringkas", "Lengkap"], default="Ringkas")
-    kolom_kunci = KOLOM_RINGKAS if mode != "Lengkap" else kolom_lengkap()
+    kolom_kunci = KOLOM_RINGKAS_TRACKING if mode != "Lengkap" else kolom_lengkap()
     tab = [("Semua", None)] + list(K.TAB)
     urut = df.sort_values(["tahun", "tanggal_nodin_rks", "id"], ascending=[False, False, False],
                           na_position="last") if not df.empty else df
